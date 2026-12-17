@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>街歩き音声ガイド（Wikipedia × OSM 統合版）</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+      margin: 0;
+      padding: 20px;
+      line-height: 1.6;
+      background: #f7f8fa;
+      color: #1f2937;
+    }
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+    button {
+      font-size: 16px;
+      padding: 12px 18px;
+      margin-right: 8px;
+      margin-bottom: 8px;
+      border: none;
+      border-radius: 10px;
+      background: #2563eb;
+      color: #fff;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #6b7280;
+    }
+    .control-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0 6px;
+      padding: 10px 12px;
+      background: #f3f4f6;
+      border-radius: 10px;
+    }
+    select {
+      font-size: 15px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid #d1d5db;
+      background: #fff;
+      color: #111827;
+    }
+    .spot {
+      font-weight: bold;
+      color: #1d4ed8;
+    }
+    .subinfo {
+      font-size: 13px;
+      color: #4b5563;
+    }
+    .log {
+      font-size: 13px;
+      white-space: pre-wrap;
+      background: #111827;
+      color: #e5e7eb;
+      padding: 12px;
+      border-radius: 10px;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+  <h2>街歩き音声ガイド（Wikipedia × OSM 統合版）</h2>
+
+  <div class="card">
+    <button id="startBtn">ガイド開始</button>
+    <button id="stopBtn" class="secondary">停止</button>
+    <button id="resetBtn" class="secondary">スタック・履歴リセット</button>
+
+    <div class="control-row">
+      <label for="sentenceCountSelect"><strong>読み上げ文数：</strong></label>
+      <select id="sentenceCountSelect">
+        <option value="1">1文（サクッと短め）</option>
+        <option value="2">2文（軽め）</option>
+        <option value="3">3文（標準）</option>
+        <option value="4" selected>4文（ややしっかり）</option>
+        <option value="6">6文（たっぷり）</option>
+        <option value="8">8文（じっくり）</option>
+      </select>
+    </div>
+
+    <p id="status">状態：待機中</p>
+    <p id="coords">現在地：未取得</p>
+    <p id="stackInfo" class="spot">待機スタック：0件</p>
+    <p id="placeInfo" class="subinfo">最新の検索：未実行</p>
+  </div>
+
+  <div class="card">
+    <strong>最近の案内・ログ</strong>
+    <div id="log" class="log"></div>
+  </div>
+
+  <script>
+    const ROAD_SEARCH_RADIUS_METERS = 250; // 近くの道・大通りを探す半径（m）
+    const OSM_SEARCH_RADIUS_METERS = 350;  // OSM（公園・神社・寺院・史跡）の半径（m）
+    const SPOT_SEARCH_RADIUS_METERS = 600; // Wikipedia周辺施設検索の半径（m）
+    const RE_SEARCH_MOVE_METERS = 150;     // 前回検索からこの距離動いたら再検索
+    const SPEECH_MAX_CHARS = 600;          // 読み上げ文字数の上限目安
+
+    const OVERPASS_ENDPOINTS = [
+      "https://overpass-api.de/api/interpreter",
+      "https://overpass.kumi.systems/api/interpreter"
+    ];
+
+    // 1回の「ガイド開始」中に案内したキー（"wiki-<pageid>" や "osm-<type>-<id>"）を保持
+    const spokenKeysInSession = new Set();
+
+    // 新着優先スタック（末尾にpushし、pop() で末尾から取り出す）
+    let speechStack = [];
+
+    let watchId = null;
+    let isSpeaking = false;
+    let isChecking = false;
+    let lastSearchLat = null;
+    let lastSearchLng = null;
+
+    const statusEl = document.getElementById("status");
+    const coordsEl = document.getElementById("coords");
+    const stackInfoEl = document.getElementById("stackInfo");
+    const placeInfoEl = document.getElementById("placeInfo");
+    const sentenceCountSelectEl = document.getElementById("sentenceCountSelect");
+    const logEl = document.getElementById("log");
+
+    function addLog(message) {
+      const time = new Date().toLocaleTimeString("ja-JP");
+      logEl.textContent = `[${time}] ${message}\n` + logEl.textContent;
+    }
+
+    function getSelectedSentenceCount() {
+      const val = Number(sentenceCountSelectEl.value);
+      return Number.isFinite(val) && val >= 1 ? val : 4;
+    }
+
+    function updateStackInfo() {
+      const nextItem = speechStack[speechStack.length - 1];
+      const nextLabel = nextItem ? `（次[${nextItem.kind}]：${nextItem.title}）` : "";
+      stackInfoEl.textContent = `待機スタック：${speechStack.length}件${nextLabel}`;
+    }
+
+    function getDistanceMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) *
+          Math.cos(toRad(lat2)) *
+          Math.sin(dLon / 2) *
+          Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    function formatSpeechText(
+      rawText,
+      maxSentences = getSelectedSentenceCount(),
+      maxChars = SPEECH_MAX_CHARS
+    ) {
+      if (!rawText) return "";
+      const cleaned = rawText.replace(/\s+/g, " ").trim();
+      const sentences = cleaned.split("。").filter(Boolean);
+      let summary =
+        sentences.slice(0, maxSentences).join("。") +
+        (sentences.length > 0 ? "。" : "");
+
+      if (summary.length > maxChars) {
+        summary = summary.slice(0, maxChars).replace(/[、，\s]+$/, "") + "…";
+      }
+      return summary;
+    }
+
+    // 受け取った配列の「先頭要素」が最初に pop() されるよう、逆順でスタック末尾へ積む
+    function pushBatchToStackInPopOrder(orderedEntries) {
+      const reversed = [...orderedEntries].reverse();
+      for (const entry of reversed) {
+        if (spokenKeysInSession.has(entry.key)) continue;
+        speechStack = speechStack.filter((item) => item.key !== entry.key);
+        speechStack.push(entry);
+      }
+      updateStackInfo();
+    }
+
+    // OSMスポットの読み上げ文を構築
+    function buildOsmSpeechText(spot, sentenceCount) {
+      const distMeters = Math.max(1, Math.round(spot.dist));
+      const parts = [
+        `近くに${spot.categoryLabel}の${spot.title}があります。約${distMeters}メートル先です`
+      ];
+
+      if (sentenceCount >= 2) {
+        if (spot.note) {
+          parts.push(spot.note);
+        } else if (spot.categoryLabel === "公園") {
+          parts.push(`散策や休憩に立ち寄れる${spot.title}です`);
+        } else if (spot.categoryLabel === "神社" || spot.categoryLabel === "寺院") {
+          parts.push(`地域の信仰や歴史を感じられる${spot.title}です`);
+        } else if (spot.categoryLabel === "史跡") {
+          parts.push(`地域の歴史を伝える${spot.title}です`);
+        }
+      }
+
+      if (sentenceCount >= 3) {
+        parts.push(`周辺を歩くときは街並みや空気感も味わってみてください`);
+      }
+
+      return parts.slice(0, sentenceCount).join("。") + "。";
+    }
+
+    async function consumeNextSpeech() {
+      if (isSpeaking || window.speechSynthesis?.speaking) return;
+
+      while (speechStack.length > 0) {
+        const nextEntry = speechStack.pop();
+        updateStackInfo();
+
+        if (!nextEntry || spokenKeysInSession.has(nextEntry.key)) {
+          continue;
+        }
+
+        spokenKeysInSession.add(nextEntry.key);
+
+        if (nextEntry.source === "osm") {
+          const message = buildOsmSpeechText(nextEntry.spot, getSelectedSentenceCount());
+          speakText(message, nextEntry.title);
+          return;
+        }
+
+        try {
+          const extract = await fetchWikiSummary(nextEntry.pageid);
+          const bodyText = formatSpeechText(extract, getSelectedSentenceCount());
+          const message = bodyText
+            ? `${nextEntry.introPrefix}${bodyText}`
+            : `${nextEntry.introPrefix}${nextEntry.title}についての記事が見つかりました。`;
+
+          speakText(message, nextEntry.title);
+          return;
+        } catch (err) {
+          addLog(`概要取得エラー【${nextEntry.title}】：${err.message}`);
+        }
+      }
+    }
+
+    function speakText(text, title) {
+      if (!("speechSynthesis" in window)) {
+        addLog("このブラウザは音声読み上げに未対応です。");
+        return;
+      }
+
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "ja-JP";
+      utterance.rate = 1.05;
+
+      utterance.onstart = () => {
+        isSpeaking = true;
+        addLog(`読み上げ開始【${title}】：${text}`);
+      };
+      utterance.onend = () => {
+        isSpeaking = false;
+        addLog(`読み上げ完了【${title}】`);
+        consumeNextSpeech();
+      };
+      utterance.onerror = () => {
+        isSpeaking = false;
+        addLog(`読み上げエラー【${title}】`);
+        consumeNextSpeech();
+      };
+
+      window.speechSynthesis.speak(utterance);
+    }
+
+    // 1. 逆ジオコーディングで地名候補（広い範囲→狭い範囲）と住所上の道路名を取得
+    async function fetchReverseGeocode(lat, lng) {
+      const params = new URLSearchParams({
+        format: "jsonv2",
+        lat: String(lat),
+        lon: String(lng),
+        "accept-language": "ja",
+        zoom: "17",
+        addressdetails: "1"
+      });
+
+      const url = `https://nominatim.openstreetmap.org/reverse?${params.toString()}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`逆ジオコーディング HTTP ${res.status}`);
+      const data = await res.json();
+      const addr = data?.address || {};
+
+      const rawCandidates = [
+        addr.city || addr.town || addr.village,
+        addr.city_district,
+        addr.suburb,
+        addr.neighbourhood,
+        addr.quarter
+      ].filter(Boolean);
+
+      return {
+        placeCandidates: [...new Set(rawCandidates)],
+        roadName: typeof addr.road === "string" ? addr.road.trim() : ""
+      };
+    }
+
+    // Overpass API 呼び出し（XML/HTML応答の検知・フォーム送信・予備エンドポイント対応）
+    async function queryOverpass(queryText) {
+      let lastError = null;
+      for (const endpoint of OVERPASS_ENDPOINTS) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 8000);
+
+          const formBody = new URLSearchParams({ data: queryText });
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"
+            },
+            body: formBody.toString(),
+            signal: controller.signal
+          });
+          clearTimeout(timer);
+
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+          const rawText = await res.text();
+          const trimmed = rawText.trim();
+          if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {
+            const preview = trimmed.slice(0, 40).replace(/\s+/g, " ");
+            throw new Error(`JSON以外の応答（${preview}…）`);
+          }
+
+          return JSON.parse(trimmed);
+        } catch (err) {
+          lastError = err;
+        }
+      }
+      throw lastError || new Error("Overpass API 応答なし");
+    }
+
+    // OSMタグから種別ラベルを判定
+    function classifyOsmSpot(tags = {}) {
+      if (tags.leisure === "park") return "公園";
+      if (tags.amenity === "place_of_worship") {
+        if (tags.religion === "shinto") return "神社";
+        if (tags.religion === "buddhist") return "寺院";
+        return "礼拝所";
+      }
+      if (tags.historic) return "史跡";
+      return "スポット";
+    }
+
+    // 道路とOSMスポット（公園・神社・寺院・史跡）を1回のOverpassクエリでまとめて取得
+    async function fetchNearbyOsmData(lat, lng) {
+      const query = `
+[out:json][timeout:12];
+(
+  way["highway"]["name"](around:${ROAD_SEARCH_RADIUS_METERS},${lat},${lng});
+  nwr["leisure"="park"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
+  nwr["amenity"="place_of_worship"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
+  nwr["historic"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
+);
+out center 30;
+`.trim();
+
+      const data = await queryOverpass(query);
+      const elements = data?.elements || [];
+
+      const roadMap = new Map();
+      const spots = [];
+
+      for (const el of elements) {
+        const tags = el?.tags || {};
+        const name = typeof tags.name === "string" ? tags.name.trim() : "";
+        if (!name) continue;
+
+        const spotLat = el.center?.lat ?? el.lat;
+        const spotLng = el.center?.lon ?? el.lon;
+        if (typeof spotLat !== "number" || typeof spotLng !== "number") continue;
+
+        const dist = getDistanceMeters(lat, lng, spotLat, spotLng);
+
+        if (el.type === "way" && tags.highway) {
+          const prev = roadMap.get(name);
+          if (!prev || dist < prev.dist) {
+            roadMap.set(name, { name, dist });
+          }
+        }
+
+        const categoryLabel = classifyOsmSpot(tags);
+        if (categoryLabel !== "スポット") {
+          const note =
+            typeof tags.description === "string"
+              ? tags.description.trim()
+              : typeof tags["name:ja"] === "string" && tags["name:ja"].trim() !== name
+              ? tags["name:ja"].trim()
+              : "";
+
+          spots.push({
+            key: `osm-${el.type}-${el.id}`,
+            title: name,
+            categoryLabel,
+            dist,
+            note
+          });
+        }
+      }
+
+      const roads = [...roadMap.values()].sort((a, b) => a.dist - b.dist);
+
+      const seenTitles = new Set();
+      const uniqueSpots = [];
+      for (const s of spots.sort((a, b) => a.dist - b.dist)) {
+        const dedupeKey = `${s.title}_${Math.round(s.dist / 20)}`;
+        if (seenTitles.has(dedupeKey)) continue;
+        seenTitles.add(dedupeKey);
+        uniqueSpots.push(s);
+      }
+
+      return { roads, spots: uniqueSpots };
+    }
+
+    // 地名・道路名タイトルとして妥当か判定（完全一致または前方一致）
+    function isMatchedNameTitle(title, targetName) {
+      if (!title || !targetName) return false;
+      return title === targetName || title.startsWith(targetName);
+    }
+
+    // 地名・道路名でWikipedia記事を検索（一致・前方一致する記事のみ採用）
+    async function searchWikiByExactOrPrefixName(targetName) {
+      const params = new URLSearchParams({
+        action: "query",
+        list: "search",
+        srsearch: `"${targetName}"`,
+        srlimit: "10",
+        format: "json",
+        origin: "*"
+      });
+
+      const url = `https://ja.wikipedia.org/w/api.php?${params.toString()}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`名称検索 HTTP ${res.status}`);
+      const data = await res.json();
+      const rawResults = data?.query?.search || [];
+
+      return rawResults.filter((item) => isMatchedNameTitle(item.title, targetName));
+    }
+
+    // Wikipedia 周辺座標検索（geosearch）
+    async function fetchNearbyWikiSpots(lat, lng) {
+      const params = new URLSearchParams({
+        action: "query",
+        list: "geosearch",
+        gscoord: `${lat}|${lng}`,
+        gsradius: String(SPOT_SEARCH_RADIUS_METERS),
+        gslimit: "10",
+        format: "json",
+        origin: "*"
+      });
+
+      const url = `https://ja.wikipedia.org/w/api.php?${params.toString()}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Wikipedia施設検索 HTTP ${res.status}`);
+      const data = await res.json();
+      return data?.query?.geosearch || [];
+    }
+
+    // Wikipedia 記事の概要を取得
+    async function fetchWikiSummary(pageid) {
+      const params = new URLSearchParams({
+        action: "query",
+        prop: "extracts",
+        exintro: "1",
+        explaintext: "1",
+        pageids: String(pageid),
+        format: "json",
+        origin: "*"
+      });
+
+      const url = `https://ja.wikipedia.org/w/api.php?${params.toString()}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`概要取得 HTTP ${res.status}`);
+      const data = await res.json();
+      const page = data?.query?.pages?.[String(pageid)];
+      return page?.extract || "";
+    }
+
+    // 「広い地名→狭い地名 → 道・通り → OSMスポット → 周辺Wikipedia施設」の順でスタックへ積む
+    async function runSearchAndStack(lat, lng) {
+      if (isChecking) return;
+      isChecking = true;
+
+      try {
+        const placeEntries = [];
+        const roadEntries = [];
+        const osmEntries = [];
+        const wikiFacilityEntries = [];
+        const announcedTitles = new Set();
+
+        // 1. 地名（広→狭）
+        let foundPlaceNames = [];
+        let addressRoadName = "";
+        try {
+          const geoInfo = await fetchReverseGeocode(lat, lng);
+          foundPlaceNames = geoInfo.placeCandidates;
+          addressRoadName = geoInfo.roadName;
+        } catch (err) {
+          addLog(`逆ジオコーディングスキップ（${err.message}）`);
+        }
+
+        for (const placeName of foundPlaceNames) {
+          const results = await searchWikiByExactOrPrefixName(placeName);
+          for (const item of results) {
+            const key = `wiki-${item.pageid}`;
+            if (spokenKeysInSession.has(key) || announcedTitles.has(item.title)) continue;
+            announcedTitles.add(item.title);
+            placeEntries.push({
+              key,
+              source: "wiki",
+              pageid: item.pageid,
+              title: item.title,
+              kind: "地名",
+              introPrefix: `エリアの案内として、${placeName}（${item.title}）についてご紹介します。`
+            });
+          }
+        }
+
+        // 2 & 3. 道・通り と OSMスポットを1回のOverpassクエリで取得
+        const roadCandidates = [];
+        if (addressRoadName) {
+          roadCandidates.push({ name: addressRoadName, dist: 0 });
+        }
+        let osmSpots = [];
+
+        try {
+          const osmData = await fetchNearbyOsmData(lat, lng);
+          for (const r of osmData.roads) {
+            if (!roadCandidates.some((c) => c.name === r.name)) {
+              roadCandidates.push(r);
+            }
+          }
+          osmSpots = osmData.spots;
+        } catch (err) {
+          addLog(`OSM検索スキップ（${err.message}）`);
+        }
+
+        for (const road of roadCandidates.slice(0, 6)) {
+          const results = await searchWikiByExactOrPrefixName(road.name);
+          for (const item of results) {
+            const key = `wiki-${item.pageid}`;
+            if (spokenKeysInSession.has(key) || announcedTitles.has(item.title)) continue;
+            announcedTitles.add(item.title);
+            const distNote = road.dist > 10 ? `（約${Math.round(road.dist)}m先）` : "";
+            roadEntries.push({
+              key,
+              source: "wiki",
+              pageid: item.pageid,
+              title: item.title,
+              kind: "道・通り",
+              introPrefix: `近くを走る${road.name}${distNote}について、${item.title}をご紹介します。`
+            });
+          }
+        }
+
+        for (const spot of osmSpots) {
+          if (spokenKeysInSession.has(spot.key) || announcedTitles.has(spot.title)) continue;
+          announcedTitles.add(spot.title);
+          osmEntries.push({
+            key: spot.key,
+            source: "osm",
+            spot,
+            title: spot.title,
+            kind: `OSM:${spot.categoryLabel}`
+          });
+        }
+
+        // 4. 周辺Wikipedia施設
+        const spotItems = await fetchNearbyWikiSpots(lat, lng);
+        const sortedSpots = spotItems
+          .map((item) => ({
+            ...item,
+            actualDist: getDistanceMeters(lat, lng, item.lat, item.lon)
+          }))
+          .sort((a, b) => a.actualDist - b.actualDist);
+
+        for (const spot of sortedSpots) {
+          const key = `wiki-${spot.pageid}`;
+          if (spokenKeysInSession.has(key) || announcedTitles.has(spot.title)) continue;
+          announcedTitles.add(spot.title);
+          const distRounded = Math.round(spot.actualDist);
+          wikiFacilityEntries.push({
+            key,
+            source: "wiki",
+            pageid: spot.pageid,
+            title: spot.title,
+            kind: "Wiki施設",
+            introPrefix: `近くに${spot.title}があります。約${distRounded}メートル先です。`
+          });
+        }
+
+        const orderedBatch = [
+          ...placeEntries,
+          ...roadEntries,
+          ...osmEntries,
+          ...wikiFacilityEntries
+        ];
+        pushBatchToStackInPopOrder(orderedBatch);
+
+        const placeText = foundPlaceNames.length > 0 ? foundPlaceNames.join(" → ") : "なし";
+        placeInfoEl.textContent =
+          `地名（広→狭）：${placeText}（${placeEntries.length}件） ／ 道：${roadEntries.length}件 ／ OSM：${osmEntries.length}件 ／ Wiki施設：${wikiFacilityEntries.length}件`;
+        addLog(
+          `再検索完了：地名${placeEntries.length}件・道${roadEntries.length}件・OSM${osmEntries.length}件・Wiki施設${wikiFacilityEntries.length}件を反映`
+        );
+
+        consumeNextSpeech();
+      } catch (err) {
+        addLog(`検索エラー：${err.message}`);
+      } finally {
+        isChecking = false;
+      }
+    }
+
+    sentenceCountSelectEl.addEventListener("change", () => {
+      addLog(`読み上げ文数を「${getSelectedSentenceCount()}文」に設定しました。`);
+    });
+
+    function handlePosition(pos) {
+      const { latitude, longitude, accuracy } = pos.coords;
+      coordsEl.textContent =
+        `現在地：${latitude.toFixed(6)}, ${longitude.toFixed(6)}（精度 約${Math.round(accuracy)}m）`;
+
+      const movedEnough =
+        lastSearchLat === null ||
+        lastSearchLng === null ||
+        getDistanceMeters(lastSearchLat, lastSearchLng, latitude, longitude) >= RE_SEARCH_MOVE_METERS;
+
+      if (movedEnough) {
+        lastSearchLat = latitude;
+        lastSearchLng = longitude;
+        runSearchAndStack(latitude, longitude);
+      }
+    }
+
+    function handleError(err) {
+      addLog(`位置情報エラー：${err.message}（コード: ${err.code}）`);
+    }
+
+    document.getElementById("startBtn").addEventListener("click", () => {
+      if (!("geolocation" in navigator)) {
+        statusEl.textContent = "状態：位置情報に未対応のブラウザです";
+        return;
+      }
+      if (watchId !== null) return;
+
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+
+      spokenKeysInSession.clear();
+      speechStack = [];
+      isSpeaking = false;
+      lastSearchLat = null;
+      lastSearchLng = null;
+      updateStackInfo();
+
+      watchId = navigator.geolocation.watchPosition(handlePosition, handleError, {
+        enableHighAccuracy: true,
+        maximumAge: 5000,
+        timeout: 15000
+      });
+      statusEl.textContent = "状態：案内中（Wikipedia × OSM 統合ガイド）";
+      addLog("ガイドを開始しました（今回のセッションの案内履歴をリセット）。");
+    });
+
+    document.getElementById("stopBtn").addEventListener("click", () => {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      isSpeaking = false;
+      statusEl.textContent = "状態：停止中";
+      addLog("ガイドを停止しました。");
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      spokenKeysInSession.clear();
+      speechStack = [];
+      lastSearchLat = null;
+      lastSearchLng = null;
+      updateStackInfo();
+      addLog("スタックと案内履歴をリセットしました。");
+    });
+  </script>
+</body>
+</html>
