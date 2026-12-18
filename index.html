@@ -541,8 +541,15 @@
         const wikiUrl = buildWikipediaUrl(nextEntry.pageid);
 
         try {
-          if (modeInfo === "intro_all" || modeInfo === "with_body") {
-            const { introText, continuationChunks } = await fetchWikiRichExtract(nextEntry.pageid);
+if (modeInfo === "intro_all" || modeInfo === "with_body") {
+            let { introText, continuationChunks } = await fetchWikiRichExtract(nextEntry.pageid);
+
+            if (!introText) {
+              const fallbackExtract = await fetchWikiSummary(nextEntry.pageid);
+              introText = fallbackExtract;
+              addLog(`リッチ抽出が空のため概要APIへフォールバック【${nextEntry.title}】`);
+            }
+
             const introSentences = splitSentencesJa(introText);
             let combined = introSentences.join("");
 
@@ -909,11 +916,12 @@ out center 30;
     }
 
     // HTML抽出から「概要全文」と「続く内容（見出し＋本文）」を分離取得
+// HTML抽出から「概要全文」と「続く内容（見出し＋本文）」を分離取得
     async function fetchWikiRichExtract(pageid) {
       const params = new URLSearchParams({
         action: "query",
         prop: "extracts",
-        explaintext: "",
+        // ※ explaintext を入れるとプレーンテキスト扱いになる場合があるため省略してHTMLを取得
         redirects: "1",
         pageids: String(pageid),
         format: "json",
@@ -927,15 +935,19 @@ out center 30;
       const page = data?.query?.pages?.[String(pageid)];
       const html = page?.extract || "";
 
+      if (!html) {
+        return { introText: "", continuationChunks: [] };
+      }
+
       const doc = new DOMParser().parseFromString(html, "text/html");
-      const children = [...doc.body.children];
+      const nodes = [...doc.body.querySelectorAll("h2, h3, p")];
 
       const introParagraphs = [];
       const continuationChunks = [];
       let reachedHeading = false;
       let currentHeading = "";
 
-      for (const el of children) {
+      for (const el of nodes) {
         const tag = el.tagName;
         if (tag === "H2" || tag === "H3") {
           reachedHeading = true;
@@ -947,6 +959,8 @@ out center 30;
         }
 
         if (tag === "P") {
+          // 見出し配下に入る前の段落を導入部として扱う
+          if (el.closest("h2, h3")) continue;
           const text = (el.textContent || "")
             .replace(/\[[^\]]*\]/g, "")
             .replace(/\s+/g, " ")
@@ -969,7 +983,7 @@ out center 30;
         continuationChunks
       };
     }
-
+    
     async function runSearchAndStack(lat, lng) {
       if (isChecking) return;
       isChecking = true;
