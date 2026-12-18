@@ -788,7 +788,7 @@
       for (const endpoint of OVERPASS_ENDPOINTS) {
         try {
           const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 8000);
+          const timer = setTimeout(() => controller.abort(), 12000);
 
           const formBody = new URLSearchParams({ data: queryText });
           const res = await fetch(endpoint, {
@@ -833,12 +833,15 @@
     // 道路とOSMスポット（公園・神社・寺院・史跡）を1回のOverpassクエリでまとめて取得
     async function fetchNearbyOsmData(lat, lng) {
       const query = `
-[out:json][timeout:12];
+[out:json][timeout:15];
 (
   way["highway"]["name"](around:${ROAD_SEARCH_RADIUS_METERS},${lat},${lng});
-  nwr["leisure"="park"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
-  nwr["amenity"="place_of_worship"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
-  nwr["historic"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
+  node["leisure"="park"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
+  way["leisure"="park"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
+  node["amenity"="place_of_worship"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
+  way["amenity"="place_of_worship"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
+  node["historic"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
+  way["historic"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
 );
 out center 30;
 `.trim();
