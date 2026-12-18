@@ -34,6 +34,20 @@
     button.secondary {
       background: #6b7280;
     }
+    .log-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .log-actions button {
+      font-size: 13px;
+      padding: 7px 12px;
+      margin-right: 6px;
+      margin-bottom: 0;
+    }
     .control-row {
       display: flex;
       align-items: center;
@@ -84,11 +98,11 @@
   <h2>街歩き音声ガイド（全機能統合版）</h2>
 
   <div class="card">
-    <button id="startBtn">ガイド開始</button>
-    <button id="stopBtn" class="secondary">停止</button>
-    <button id="resetBtn" class="secondary">スタック・履歴リセット</button>
-    <button id="retryBtn" class="secondary">再検索</button>
-    <button id="skipBtn" class="secondary">次へ（スキップ）</button>
+    <button id="startBtn" type="button">ガイド開始</button>
+    <button id="stopBtn" class="secondary" type="button">停止</button>
+    <button id="resetBtn" class="secondary" type="button">スタック・履歴リセット</button>
+    <button id="retryBtn" class="secondary" type="button">再検索</button>
+    <button id="skipBtn" class="secondary" type="button">次へ（スキップ）</button>
 
     <div class="control-row">
       <label for="sentenceCountSelect"><strong>読み上げ分量：</strong></label>
@@ -111,7 +125,13 @@
   </div>
 
   <div class="card">
-    <strong>最近の案内・ログ</strong>
+    <div class="log-header">
+      <strong>最近の案内・ログ</strong>
+      <div class="log-actions">
+        <button id="downloadMdBtn" class="secondary" type="button">MD保存</button>
+        <button id="copyLogBtn" class="secondary" type="button">ログコピー</button>
+      </div>
+    </div>
     <div id="log" class="log"></div>
   </div>
 
@@ -199,6 +219,35 @@
       });
     }
 
+    function buildLogMarkdown() {
+      const lines = [...logEl.querySelectorAll(".log-line")].reverse();
+      const dateStr = new Date().toLocaleDateString("ja-JP");
+      const mdLines = [`# 街歩きガイド ログ（${dateStr}）`, ""];
+
+      for (const line of lines) {
+        const clone = line.cloneNode(true);
+        clone.querySelectorAll("a").forEach((a) => {
+          const href = a.getAttribute("href") || "";
+          const label = (a.textContent || href).trim();
+          const mdLink = href ? `[${label}](${href})` : label;
+          a.replaceWith(document.createTextNode(mdLink));
+        });
+        const text = (clone.textContent || "").replace(/\s+/g, " ").trim();
+        if (text) {
+          mdLines.push(`- ${text}`);
+        }
+      }
+
+      return mdLines.join("
+");
+    }
+
+    function formatFileStamp() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+    }
+
     function buildWikipediaUrl(pageid) {
       return `https://ja.wikipedia.org/?curid=${encodeURIComponent(String(pageid))}`;
     }
@@ -266,7 +315,7 @@
       if (!text) return "";
 
       const readingOnlyPattern =
-        /[（(]\s*(?:[ぁ-ゖァ-ンー・･・\s・ ]+)\s*[）)]/g;
+        /[（(]\s*(?:[ぁ-ゖァ-ンー・･・\s・　]+)\s*[）)]/g;
 
       let result = text;
       let prev = "";
@@ -1104,6 +1153,52 @@ out center 30;
       setTimeout(() => {
         consumeNextSpeech();
       }, 80);
+    });
+
+    document.getElementById("downloadMdBtn").addEventListener("click", () => {
+      if (logEl.querySelectorAll(".log-line").length === 0) {
+        addLog("保存できるログがまだありません。");
+        return;
+      }
+
+      const markdown = buildLogMarkdown();
+      const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `walk-guide-log-${formatFileStamp()}.md`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      addLog("Markdownログをダウンロードしました。");
+    });
+
+    document.getElementById("copyLogBtn").addEventListener("click", async () => {
+      if (logEl.querySelectorAll(".log-line").length === 0) {
+        addLog("コピーできるログがまだありません。");
+        return;
+      }
+
+      const markdown = buildLogMarkdown();
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(markdown);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = markdown;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+        }
+        addLog("ログをMarkdown形式でクリップボードにコピーしました。");
+      } catch (err) {
+        addLog(`ログのコピーに失敗しました（${err.message}）。`);
+      }
     });
   </script>
 </body>
