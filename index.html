@@ -1317,24 +1317,69 @@ out center 30;
           }
         }
 
+        const rawRoadRelatedCandidates = [];
         for (const road of roadCandidates.slice(0, 6)) {
           if (roadCandidates.indexOf(road) < 2) {
             const suffix = ROAD_RELATED_SUFFIXES[0];
             const kw = `${road.name} ${suffix}`;
             const relatedResults = await searchWikiByRelatedQuery(kw, 1);
             for (const item of relatedResults) {
-              const key = `wiki-${item.pageid}`;
-              if (spokenKeysInSession.has(key) || announcedTitles.has(item.title)) continue;
-              announcedTitles.add(item.title);
-              relatedEntries.push({
-                key,
-                source: "wiki",
-                pageid: item.pageid,
-                title: item.title,
-                kind: `関連:${kw}`,
-                introPrefix: `${road.name}の周辺や成り立ちに関わる話題として、${item.title}をご紹介します。`
-              });
+              rawRoadRelatedCandidates.push({ road, kw, item });
             }
+          }
+        }
+
+        let roadRelatedMetaMap = new Map();
+        if (rawRoadRelatedCandidates.length > 0) {
+          try {
+            roadRelatedMetaMap = await fetchWikiMetaMap(
+              rawRoadRelatedCandidates.map((c) => c.item.pageid)
+            );
+          } catch (err) {
+            addLog(`道路関連メタ取得スキップ（${err.message}）`);
+          }
+        }
+
+        let demotedRoadRelatedCount = 0;
+        for (const { road, kw, item } of rawRoadRelatedCandidates) {
+          const key = `wiki-${item.pageid}`;
+          if (spokenKeysInSession.has(key) || announcedTitles.has(item.title)) continue;
+
+          const meta = roadRelatedMetaMap.get(String(item.pageid));
+          const evalResult = evaluatePlaceRelevance(item, road.name, meta, contextPlaces, lat, lng);
+          if (evalResult.action === "drop") {
+            droppedDisambigCount += 1;
+            continue;
+          }
+
+          const titleMatchesContext =
+            item.title.includes(road.name) ||
+            contextPlaces.some((p) => p && item.title.includes(p));
+
+          announcedTitles.add(item.title);
+          if (evalResult.action === "trivia" || !titleMatchesContext) {
+            demotedRoadRelatedCount += 1;
+            const distNote =
+              typeof evalResult.distKm === "number"
+                ? `約${Math.round(evalResult.distKm)}キロ離れた場所にある`
+                : "関連語にひっかかった";
+            triviaEntries.push({
+              key,
+              source: "wiki",
+              pageid: item.pageid,
+              title: item.title,
+              kind: "雑学:道路関連",
+              introPrefix: `余談ですが、${distNote}話題として${item.title}をご紹介します。`
+            });
+          } else {
+            relatedEntries.push({
+              key,
+              source: "wiki",
+              pageid: item.pageid,
+              title: item.title,
+              kind: `関連:${kw}`,
+              introPrefix: `${road.name}の周辺や成り立ちに関わる話題として、${item.title}をご紹介します。`
+            });
           }
         }
 
@@ -1465,7 +1510,7 @@ out center 30;
         placeInfoEl.textContent =
           `地名（広→狭）：${placeText}（${placeEntries.length}件） ／ 道：${roadEntries.length}件 ／ 関連：${Math.min(relatedEntries.length, 6)}件 ／ OSM：${osmEntries.length}件 ／ Wiki施設：${wikiFacilityEntries.length}件 ／ 雑学:${triviaShown}件`;
         addLog(
-          `再検索完了：地名${placeEntries.length}件・道${roadEntries.length}件・関連${Math.min(relatedEntries.length, 6)}件・OSM${osmEntries.length}件・Wiki施設${wikiFacilityEntries.length}件・雑学${triviaShown}件を反映（曖昧さ回避${droppedDisambigCount}件・道路不一致${droppedRoadNonMatchCount}件除外）`
+          `再検索完了：地名${placeEntries.length}件・道${roadEntries.length}件・関連${Math.min(relatedEntries.length, 6)}件・OSM${osmEntries.length}件・Wiki施設${wikiFacilityEntries.length}件・雑学${triviaShown}件を反映（曖昧さ回避${droppedDisambigCount}件・道路不一致${droppedRoadNonMatchCount}件除外・道路関連雑学${demotedRoadRelatedCount}件）`
         );
 
         consumeNextSpeech();
