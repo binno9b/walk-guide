@@ -388,7 +388,7 @@
       if (!text) return "";
 
       const readingOnlyPattern =
-        /[（(]\s*(?:[ぁ-ゖァ-ンー・･・\s・ ]+)\s*[）)]/g;
+        /[（(]\s*(?:[ぁ-ゖァ-ンー・･・\s・　]+)\s*[）)]/g;
 
       let result = text;
       let prev = "";
@@ -970,15 +970,16 @@ out center 30;
 
       if (meta && typeof meta.lat === "number" && typeof meta.lon === "number") {
         const distKm = getDistanceMeters(lat, lng, meta.lat, meta.lon) / 1000;
-        if (distKm <= 25 || hasContextHit) {
-          return { action: "keep", relevance: "high", distKm };
-        }
         if (distKm > 80) {
           return { action: "trivia", relevance: "low", distKm };
         }
+        if (distKm <= 25 || hasContextHit) {
+          return { action: "keep", relevance: "high", distKm };
+        }
+        return { action: "trivia", relevance: "medium", distKm };
       }
 
-      if (hasContextHit || item.title.includes(targetName)) {
+      if (hasContextHit) {
         return { action: "keep", relevance: "medium", distKm: null };
       }
       return { action: "trivia", relevance: "low", distKm: null };
@@ -1248,12 +1249,49 @@ out center 30;
           addLog(`OSM検索スキップ（${err.message}）`);
         }
 
+        const rawRoadCandidates = [];
         for (const road of roadCandidates.slice(0, 6)) {
           const results = await searchWikiByExactOrPrefixName(road.name);
           for (const item of results) {
-            const key = `wiki-${item.pageid}`;
-            if (spokenKeysInSession.has(key) || announcedTitles.has(item.title)) continue;
-            announcedTitles.add(item.title);
+            rawRoadCandidates.push({ road, item });
+          }
+        }
+
+        let roadMetaMap = new Map();
+        if (rawRoadCandidates.length > 0) {
+          try {
+            roadMetaMap = await fetchWikiMetaMap(rawRoadCandidates.map((c) => c.item.pageid));
+          } catch (err) {
+            addLog(`道路メタ取得スキップ（${err.message}）`);
+          }
+        }
+
+        for (const { road, item } of rawRoadCandidates) {
+          const key = `wiki-${item.pageid}`;
+          if (spokenKeysInSession.has(key) || announcedTitles.has(item.title)) continue;
+
+          const meta = roadMetaMap.get(String(item.pageid));
+          const evalResult = evaluatePlaceRelevance(item, road.name, meta, contextPlaces, lat, lng);
+          if (evalResult.action === "drop") {
+            droppedDisambigCount += 1;
+            continue;
+          }
+
+          announcedTitles.add(item.title);
+          if (evalResult.action === "trivia") {
+            const distNote =
+              typeof evalResult.distKm === "number"
+                ? `約${Math.round(evalResult.distKm)}キロ離れた場所にある`
+                : "全国にある同名の";
+            triviaEntries.push({
+              key,
+              source: "wiki",
+              pageid: item.pageid,
+              title: item.title,
+              kind: "雑学:同名道路",
+              introPrefix: `余談ですが、${distNote}話題として${item.title}をご紹介します。`
+            });
+          } else {
             const distNote = road.dist > 10 ? `（約${Math.round(road.dist)}m先）` : "";
             roadEntries.push({
               key,
@@ -1264,7 +1302,9 @@ out center 30;
               introPrefix: `近くを走る${road.name}${distNote}について、${item.title}をご紹介します。`
             });
           }
+        }
 
+        for (const road of roadCandidates.slice(0, 6)) {
           if (roadCandidates.indexOf(road) < 2) {
             const suffix = ROAD_RELATED_SUFFIXES[0];
             const kw = `${road.name} ${suffix}`;
