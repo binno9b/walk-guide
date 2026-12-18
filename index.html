@@ -180,8 +180,16 @@
 
     const OVERPASS_ENDPOINTS = [
       "https://overpass-api.de/api/interpreter",
-      "https://overpass.kumi.systems/api/interpreter"
+      "https://overpass.kumi.systems/api/interpreter",
+      "https://overpass.private.coffee/api/interpreter",
+      "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
     ];
+
+    const OSM_CACHE_TTL_MS = 5 * 60 * 1000; // 5分キャッシュ
+    const OSM_CACHE_GRID_DEG = 0.0015;     // 約150mグリッド
+    const osmCache = new Map();              // key: gridKey, value: { fetchedAt, data }
+    const OVERPASS_COOLDOWN_MS = 60 * 1000; // 全ミラー失敗時のクールダウン（60秒）
+    let overpassCooldownUntil = 0;
 
     // 1回の「ガイド開始」中に案内したキー（"wiki-<pageid>" や "osm-<type>-<id>"）を保持
     const spokenKeysInSession = new Set();
@@ -192,6 +200,9 @@
     let watchId = null;
     let isSpeaking = false;
     let isChecking = false;
+    let isStopped = true;
+    let sessionEpoch = 0;
+    let currentUtterance = null;
     let skipRequested = false;
     let hasAnnouncedSearchingInBatch = false;
 
@@ -551,17 +562,20 @@
       return sentences.slice(0, sentenceCount).join("");
     }
 
-    async function consumeNextSpeech() {
+    async function consumeNextSpeech(epoch = sessionEpoch) {
+      if (isStopped || epoch !== sessionEpoch) return;
       if (isSpeaking || window.speechSynthesis?.speaking) return;
 
       while (speechStack.length > 0) {
+        if (isStopped || epoch !== sessionEpoch) return;
+
         const nextEntry = speechStack.pop();
         updateStackInfo();
 
         if (!nextEntry) continue;
 
         if (nextEntry.source === "area") {
-          speakText(nextEntry.directSpeechText, nextEntry.title);
+          speakText(nextEntry.directSpeechText, nextEntry.title, "", { epoch });
           return;
         }
 
@@ -576,7 +590,7 @@
 
         if (nextEntry.source === "osm") {
           const message = buildOsmSpeechText(nextEntry.spot, osmSentenceCount);
-          speakText(message, nextEntry.title);
+          speakText(message, nextEntry.title, "", { epoch });
           return;
         }
 
@@ -585,9 +599,11 @@
         try {
           if (modeInfo === "intro_all" || modeInfo === "with_body") {
             let { introText, continuationChunks } = await fetchWikiRichExtract(nextEntry.pageid, 6, 2);
+            if (isStopped || epoch !== sessionEpoch) return;
 
             if (!introText) {
               const fallbackExtract = await fetchWikiSummary(nextEntry.pageid);
+              if (isStopped || epoch !== sessionEpoch) return;
               introText = fallbackExtract;
               addLog(`リッチ抽出が空のため概要APIへフォールバック【${nextEntry.title}】`);
             }
@@ -633,26 +649,46 @@
               ? `${nextEntry.introPrefix}${bodyText}`
               : `${nextEntry.introPrefix}${nextEntry.title}についての記事が見つかりました。`;
 
-            speakText(message, nextEntry.title, wikiUrl);
+            speakText(message, nextEntry.title, wikiUrl, { epoch });
             return;
           }
 
           const extract = await fetchWikiSummary(nextEntry.pageid);
+          if (isStopped || epoch !== sessionEpoch) return;
           const bodyText = formatSpeechText(extract, modeInfo.maxSentences);
           const message = bodyText
             ? `${nextEntry.introPrefix}${bodyText}`
             : `${nextEntry.introPrefix}${nextEntry.title}についての記事が見つかりました。`;
 
-          speakText(message, nextEntry.title, wikiUrl);
+          speakText(message, nextEntry.title, wikiUrl, { epoch });
           return;
         } catch (err) {
+          if (isStopped || epoch !== sessionEpoch) return;
           addLogLink(`概要取得エラー【${nextEntry.title}】：${err.message}`, wikiUrl, "Wikipediaで確認");
         }
       }
     }
 
+    function cancelSpeechSynthesis(detachOnly = false) {
+      if (currentUtterance) {
+        currentUtterance.onstart = null;
+        currentUtterance.onend = null;
+        currentUtterance.onerror = null;
+        currentUtterance = null;
+      }
+      isSpeaking = false;
+      if (!detachOnly && "speechSynthesis" in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch (_) {
+          // キャンセル失敗は無視
+        }
+      }
+    }
+
     function speakText(text, title, sourceUrl = "", options = {}) {
-      const { autoContinue = true } = options;
+      const { autoContinue = true, epoch = sessionEpoch } = options;
+      if (isStopped || epoch !== sessionEpoch) return;
 
       if (!("speechSynthesis" in window)) {
         addLog("このブラウザは音声読み上げに未対応です。");
@@ -663,8 +699,10 @@
       const utterance = new SpeechSynthesisUtterance(speechText);
       utterance.lang = "ja-JP";
       utterance.rate = getSelectedSpeechRate();
+      currentUtterance = utterance;
 
       utterance.onstart = () => {
+        if (isStopped || epoch !== sessionEpoch) return;
         isSpeaking = true;
         skipRequested = false;
         if (sourceUrl) {
@@ -674,25 +712,33 @@
         }
       };
       utterance.onend = () => {
+        if (currentUtterance === utterance) {
+          currentUtterance = null;
+        }
         isSpeaking = false;
+        if (isStopped || epoch !== sessionEpoch) return;
         if (skipRequested) {
           skipRequested = false;
           return;
         }
         addLog(`読み上げ完了【${title}】`);
         if (autoContinue) {
-          consumeNextSpeech();
+          consumeNextSpeech(epoch);
         }
       };
       utterance.onerror = (event) => {
+        if (currentUtterance === utterance) {
+          currentUtterance = null;
+        }
         isSpeaking = false;
+        if (isStopped || epoch !== sessionEpoch) return;
         if (skipRequested) {
           skipRequested = false;
           return;
         }
         addLog(`読み上げエラー【${title}】（${event?.error || "unknown"}）`);
         if (autoContinue) {
-          consumeNextSpeech();
+          consumeNextSpeech(epoch);
         }
       };
 
@@ -782,9 +828,20 @@
       };
     }
 
-    // Overpass API 呼び出し（XML/HTML応答の検知・フォーム送信・予備エンドポイント対応）
+    function buildOsmCacheKey(lat, lng) {
+      const latBucket = Math.round(lat / OSM_CACHE_GRID_DEG);
+      const lngBucket = Math.round(lng / OSM_CACHE_GRID_DEG);
+      return `${latBucket}:${lngBucket}`;
+    }
+
+    // Overpass API 呼び出し（XML/HTML応答の検知・フォーム送信・予備ミラー・クールダウン対応）
     async function queryOverpass(queryText) {
-      let lastError = null;
+      if (Date.now() < overpassCooldownUntil) {
+        const remainSec = Math.ceil((overpassCooldownUntil - Date.now()) / 1000);
+        throw new Error(`クールダウン中（残り${remainSec}秒）`);
+      }
+
+      const errors = [];
       for (const endpoint of OVERPASS_ENDPOINTS) {
         try {
           const controller = new AbortController();
@@ -812,10 +869,12 @@
 
           return JSON.parse(trimmed);
         } catch (err) {
-          lastError = err;
+          const host = endpoint.replace(/^https?:\/\//, "").split("/")[0];
+          errors.push(`${host}:${err.message}`);
         }
       }
-      throw lastError || new Error("Overpass API 応答なし");
+      overpassCooldownUntil = Date.now() + OVERPASS_COOLDOWN_MS;
+      throw new Error(errors.join(" / ") || "Overpass API 応答なし");
     }
 
     // OSMタグから種別ラベルを判定
@@ -846,7 +905,23 @@
 out center 30;
 `.trim();
 
-      const data = await queryOverpass(query);
+      const cacheKey = buildOsmCacheKey(lat, lng);
+      const cached = osmCache.get(cacheKey);
+      if (cached && Date.now() - cached.fetchedAt < OSM_CACHE_TTL_MS) {
+        addLog(`OSMキャッシュ利用（${cacheKey}・残り${Math.ceil((OSM_CACHE_TTL_MS - (Date.now() - cached.fetchedAt)) / 1000)}秒）`);
+        return cached.data;
+      }
+
+      let data;
+      try {
+        data = await queryOverpass(query);
+      } catch (err) {
+        if (cached) {
+          addLog(`Overpass失敗のため期限切れOSMキャッシュへフォールバック（${err.message}）`);
+          return cached.data;
+        }
+        throw err;
+      }
       const elements = data?.elements || [];
 
       const roadMap = new Map();
@@ -900,7 +975,9 @@ out center 30;
         uniqueSpots.push(s);
       }
 
-      return { roads, spots: uniqueSpots };
+      const result = { roads, spots: uniqueSpots };
+      osmCache.set(cacheKey, { fetchedAt: Date.now(), data: result });
+      return result;
     }
 
     // 地名・道路名タイトルとして妥当か判定（完全一致または前方一致）
@@ -1126,7 +1203,8 @@ out center 30;
       };
     }
 
-    async function runSearchAndStack(lat, lng) {
+    async function runSearchAndStack(lat, lng, epoch = sessionEpoch) {
+      if (isStopped || epoch !== sessionEpoch) return;
       if (isChecking) return;
       isChecking = true;
 
@@ -1138,7 +1216,7 @@ out center 30;
         lastSearchLat !== null
       ) {
         hasAnnouncedSearchingInBatch = true;
-        speakText("周辺の情報を検索中です。", "検索中", "", { autoContinue: false });
+        speakText("周辺の情報を検索中です。", "検索中", "", { autoContinue: false, epoch });
       }
 
       try {
@@ -1516,11 +1594,17 @@ out center 30;
           `再検索完了：地名${placeEntries.length}件・道${roadEntries.length}件・関連${Math.min(relatedEntries.length, 6)}件・OSM${osmEntries.length}件・Wiki施設${wikiFacilityEntries.length}件・雑学${triviaShown}件を反映（曖昧さ回避${droppedDisambigCount}件・道路不一致${droppedRoadNonMatchCount}件除外・道路関連雑学${demotedRoadRelatedCount}件）`
         );
 
-        consumeNextSpeech();
+        if (!isStopped && epoch === sessionEpoch) {
+          consumeNextSpeech(epoch);
+        }
       } catch (err) {
-        addLog(`検索エラー：${err.message}`);
+        if (!isStopped && epoch === sessionEpoch) {
+          addLog(`検索エラー：${err.message}`);
+        }
       } finally {
-        isChecking = false;
+        if (epoch === sessionEpoch) {
+          isChecking = false;
+        }
       }
     }
 
@@ -1587,7 +1671,7 @@ out center 30;
       if (movedEnough) {
         lastSearchLat = latitude;
         lastSearchLng = longitude;
-        runSearchAndStack(latitude, longitude);
+        runSearchAndStack(latitude, longitude, sessionEpoch);
       }
     }
 
@@ -1602,13 +1686,14 @@ out center 30;
       }
       if (watchId !== null) return;
 
-      if ("speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
+      sessionEpoch += 1;
+      const activeEpoch = sessionEpoch;
+      isStopped = false;
+      isChecking = false;
+      cancelSpeechSynthesis(false);
 
       spokenKeysInSession.clear();
       speechStack = [];
-      isSpeaking = false;
       skipRequested = false;
       lastSearchLat = null;
       lastSearchLng = null;
@@ -1635,22 +1720,25 @@ out center 30;
       statusEl.textContent = "状態：案内中（全機能統合ガイド）";
       addLog("ガイドを開始しました（今回のセッションの案内履歴をリセット）。");
 
-      speakText("音声ガイドを開始します。", "ガイド開始", "", { autoContinue: false });
+      speakText("音声ガイドを開始します。", "ガイド開始", "", { autoContinue: false, epoch: activeEpoch });
 
       wakeLockWanted = true;
       requestScreenWakeLock("start");
     });
 
     document.getElementById("stopBtn").addEventListener("click", () => {
+      sessionEpoch += 1;
+      isStopped = true;
+      isChecking = false;
+      skipRequested = false;
+      speechStack = [];
+      updateStackInfo();
+
       if (watchId !== null) {
         navigator.geolocation.clearWatch(watchId);
         watchId = null;
       }
-      if ("speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
-      isSpeaking = false;
-      skipRequested = false;
+      cancelSpeechSynthesis(false);
       releaseScreenWakeLock(true);
       statusEl.textContent = "状態：停止中";
       addLog("ガイドを停止しました。");
@@ -1687,7 +1775,11 @@ out center 30;
       lastSearchLat = lastKnownLat;
       lastSearchLng = lastKnownLng;
       addLog(`手動再検索を実行します（履歴${spokenKeysInSession.size}件は保持）。`);
-      runSearchAndStack(lastKnownLat, lastKnownLng);
+      if (isStopped) {
+        sessionEpoch += 1;
+        isStopped = false;
+      }
+      runSearchAndStack(lastKnownLat, lastKnownLng, sessionEpoch);
     });
 
     document.getElementById("skipBtn").addEventListener("click", () => {
@@ -1709,8 +1801,11 @@ out center 30;
         addLog("次の待機テーマへ進みます。");
       }
 
+      const activeEpoch = sessionEpoch;
       setTimeout(() => {
-        consumeNextSpeech();
+        if (!isStopped && activeEpoch === sessionEpoch) {
+          consumeNextSpeech(activeEpoch);
+        }
       }, 80);
     });
 
