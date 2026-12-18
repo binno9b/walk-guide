@@ -161,7 +161,7 @@
 
     const SPEECH_MAX_CHARS_NORMAL = 600;
     const SPEECH_MAX_CHARS_INTRO_ALL = 1200;
-    const SPEECH_MAX_CHARS_WITH_BODY = 2000;
+    const SPEECH_MAX_CHARS_WITH_BODY = 3200;
 
     // 地名・通り名から広げる関連キーワードの接尾辞
     const PLACE_RELATED_SUFFIXES = ["歴史", "宿場", "川", "周辺"];
@@ -541,8 +541,8 @@
         const wikiUrl = buildWikipediaUrl(nextEntry.pageid);
 
         try {
-if (modeInfo === "intro_all" || modeInfo === "with_body") {
-            let { introText, continuationChunks } = await fetchWikiRichExtract(nextEntry.pageid);
+          if (modeInfo === "intro_all" || modeInfo === "with_body") {
+            let { introText, continuationChunks } = await fetchWikiRichExtract(nextEntry.pageid, 6, 2);
 
             if (!introText) {
               const fallbackExtract = await fetchWikiSummary(nextEntry.pageid);
@@ -554,11 +554,31 @@ if (modeInfo === "intro_all" || modeInfo === "with_body") {
             let combined = introSentences.join("");
 
             if (modeInfo === "with_body" && continuationChunks.length > 0) {
-              const contParts = continuationChunks.map((c) => {
-                const sentences = splitSentencesJa(c.text).slice(0, 3).join("");
-                return c.heading ? `続いて、${c.heading}について。${sentences}` : sentences;
+              const groupedByHeading = [];
+              const headingMap = new Map();
+
+              for (const chunk of continuationChunks) {
+                const heading = (chunk.heading || "").trim();
+                const sentences = splitSentencesJa(chunk.text).slice(0, 3).join("");
+                if (!sentences) continue;
+
+                const mapKey = heading || "__NO_HEADING__";
+                if (!headingMap.has(mapKey)) {
+                  const group = { heading, texts: [] };
+                  headingMap.set(mapKey, group);
+                  groupedByHeading.push(group);
+                }
+                headingMap.get(mapKey).texts.push(sentences);
+              }
+
+              const contParts = groupedByHeading.map((g) => {
+                const body = g.texts.join("");
+                return g.heading ? `続いて、${g.heading}について。${body}` : body;
               });
-              combined = `${combined} ${contParts.join(" ")}`.trim();
+
+              if (contParts.length > 0) {
+                combined = `${combined} ${contParts.join(" ")}`.trim();
+              }
             }
 
             const maxChars =
@@ -916,12 +936,10 @@ out center 30;
     }
 
     // HTML抽出から「概要全文」と「続く内容（見出し＋本文）」を分離取得
-// HTML抽出から「概要全文」と「続く内容（見出し＋本文）」を分離取得
-    async function fetchWikiRichExtract(pageid) {
+    async function fetchWikiRichExtract(pageid, maxChunks = 6, maxPerHeading = 2) {
       const params = new URLSearchParams({
         action: "query",
         prop: "extracts",
-        // ※ explaintext を入れるとプレーンテキスト扱いになる場合があるため省略してHTMLを取得
         redirects: "1",
         pageids: String(pageid),
         format: "json",
@@ -932,7 +950,8 @@ out center 30;
       const res = await fetch(url);
       if (!res.ok) throw new Error(`本文取得 HTTP ${res.status}`);
       const data = await res.json();
-      const page = data?.query?.pages?.[String(pageid)];
+      const pages = data?.query?.pages || {};
+      const page = pages[String(pageid)] || Object.values(pages)[0];
       const html = page?.extract || "";
 
       if (!html) {
@@ -944,6 +963,7 @@ out center 30;
 
       const introParagraphs = [];
       const continuationChunks = [];
+      const headingCounts = new Map();
       let reachedHeading = false;
       let currentHeading = "";
 
@@ -959,7 +979,6 @@ out center 30;
         }
 
         if (tag === "P") {
-          // 見出し配下に入る前の段落を導入部として扱う
           if (el.closest("h2, h3")) continue;
           const text = (el.textContent || "")
             .replace(/\[[^\]]*\]/g, "")
@@ -969,7 +988,12 @@ out center 30;
 
           if (!reachedHeading) {
             introParagraphs.push(text);
-          } else if (currentHeading !== "__SKIP__" && continuationChunks.length < 3) {
+          } else if (currentHeading !== "__SKIP__" && continuationChunks.length < maxChunks) {
+            const headingKey = currentHeading || "__NO_HEADING__";
+            const count = headingCounts.get(headingKey) || 0;
+            if (count >= maxPerHeading) continue;
+
+            headingCounts.set(headingKey, count + 1);
             continuationChunks.push({
               heading: currentHeading,
               text
@@ -983,7 +1007,7 @@ out center 30;
         continuationChunks
       };
     }
-    
+
     async function runSearchAndStack(lat, lng) {
       if (isChecking) return;
       isChecking = true;
