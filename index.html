@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>街歩き音声ガイド（関連キーワード拡張版）</title>
+  <title>街歩き音声ガイド（統合・操作拡張版）</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
@@ -21,8 +21,8 @@
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
     }
     button {
-      font-size: 16px;
-      padding: 12px 18px;
+      font-size: 15px;
+      padding: 11px 16px;
       margin-right: 8px;
       margin-bottom: 8px;
       border: none;
@@ -67,18 +67,20 @@
       color: #e5e7eb;
       padding: 12px;
       border-radius: 10px;
-      max-height: 260px;
+      max-height: 280px;
       overflow-y: auto;
     }
   </style>
 </head>
 <body>
-  <h2>街歩き音声ガイド（関連キーワード拡張版）</h2>
+  <h2>街歩き音声ガイド（統合・操作拡張版）</h2>
 
   <div class="card">
     <button id="startBtn">ガイド開始</button>
     <button id="stopBtn" class="secondary">停止</button>
     <button id="resetBtn" class="secondary">スタック・履歴リセット</button>
+    <button id="retryBtn" class="secondary">再検索</button>
+    <button id="skipBtn" class="secondary">次へ（スキップ）</button>
 
     <div class="control-row">
       <label for="sentenceCountSelect"><strong>読み上げ文数：</strong></label>
@@ -128,8 +130,13 @@
     let watchId = null;
     let isSpeaking = false;
     let isChecking = false;
+    let skipRequested = false;
+
     let lastSearchLat = null;
     let lastSearchLng = null;
+    let lastKnownLat = null;
+    let lastKnownLng = null;
+    let lastAnnouncedArea = null;
 
     const statusEl = document.getElementById("status");
     const coordsEl = document.getElementById("coords");
@@ -200,6 +207,25 @@
       updateStackInfo();
     }
 
+    // 逆ジオコーディング候補（広→狭）から、切り替わり判定に使う代表エリア名を選ぶ
+    function pickCurrentAreaLabel(placeCandidates = []) {
+      if (!Array.isArray(placeCandidates) || placeCandidates.length === 0) return "";
+      return placeCandidates[placeCandidates.length - 1].trim();
+    }
+
+    // 住所変化時にスタック最上位へ割り込ませるエントリを作成
+    function createAreaEntry(areaName, placeCandidates = []) {
+      const hierarchyText =
+        placeCandidates.length > 1 ? `（${placeCandidates.join("・")}）` : "";
+      return {
+        key: `area-${areaName}`,
+        source: "area",
+        title: `${areaName}に入りました`,
+        kind: "エリア",
+        directSpeechText: `${areaName}に入りました${hierarchyText}。`
+      };
+    }
+
     // OSMスポットの読み上げ文を構築
     function buildOsmSpeechText(spot, sentenceCount) {
       const distMeters = Math.max(1, Math.round(spot.dist));
@@ -228,10 +254,16 @@
         const nextEntry = speechStack.pop();
         updateStackInfo();
 
-        if (!nextEntry || spokenKeysInSession.has(nextEntry.key)) {
-          continue;
+        if (!nextEntry) continue;
+
+        if (nextEntry.source === "area") {
+          speakText(nextEntry.directSpeechText, nextEntry.title);
+          return;
         }
 
+        if (spokenKeysInSession.has(nextEntry.key)) {
+          continue;
+        }
         spokenKeysInSession.add(nextEntry.key);
 
         if (nextEntry.source === "osm") {
@@ -267,16 +299,25 @@
 
       utterance.onstart = () => {
         isSpeaking = true;
+        skipRequested = false;
         addLog(`読み上げ開始【${title}】：${text}`);
       };
       utterance.onend = () => {
         isSpeaking = false;
+        if (skipRequested) {
+          skipRequested = false;
+          return;
+        }
         addLog(`読み上げ完了【${title}】`);
         consumeNextSpeech();
       };
-      utterance.onerror = () => {
+      utterance.onerror = (event) => {
         isSpeaking = false;
-        addLog(`読み上げエラー【${title}】`);
+        if (skipRequested) {
+          skipRequested = false;
+          return;
+        }
+        addLog(`読み上げエラー【${title}】（${event?.error || "unknown"}）`);
         consumeNextSpeech();
       };
 
@@ -554,7 +595,6 @@ out center 30;
             });
           }
 
-          // 地名から関連キーワードを広げて検索（各キーワード最大1件、全体で過剰にならないよう調整）
           for (const suffix of PLACE_RELATED_SUFFIXES.slice(0, 2)) {
             const kw = `${placeName} ${suffix}`;
             const relatedResults = await searchWikiByRelatedQuery(kw, 1);
@@ -610,7 +650,6 @@ out center 30;
             });
           }
 
-          // 通り名から関連キーワードを広げて検索（上位2本の道について1キーワードずつ）
           if (roadCandidates.indexOf(road) < 2) {
             const suffix = ROAD_RELATED_SUFFIXES[0];
             const kw = `${road.name} ${suffix}`;
@@ -676,6 +715,22 @@ out center 30;
         ];
         pushBatchToStackInPopOrder(orderedBatch);
 
+        // 住所・町域が切り替わったら「〇〇に入りました」を最上位へ割り込ませる
+        const currentArea = pickCurrentAreaLabel(foundPlaceNames);
+        if (currentArea && currentArea !== lastAnnouncedArea) {
+          const prevArea = lastAnnouncedArea;
+          lastAnnouncedArea = currentArea;
+          const areaEntry = createAreaEntry(currentArea, foundPlaceNames);
+          speechStack = speechStack.filter((item) => item.key !== areaEntry.key);
+          speechStack.push(areaEntry);
+          updateStackInfo();
+          addLog(
+            prevArea
+              ? `エリア切替：${prevArea} → ${currentArea}に入りました`
+              : `エリア検出：${currentArea}に入りました`
+          );
+        }
+
         const placeText = foundPlaceNames.length > 0 ? foundPlaceNames.join(" → ") : "なし";
         placeInfoEl.textContent =
           `地名（広→狭）：${placeText}（${placeEntries.length}件） ／ 道：${roadEntries.length}件 ／ 関連：${Math.min(relatedEntries.length, 6)}件 ／ OSM：${osmEntries.length}件 ／ Wiki施設：${wikiFacilityEntries.length}件`;
@@ -697,6 +752,8 @@ out center 30;
 
     function handlePosition(pos) {
       const { latitude, longitude, accuracy } = pos.coords;
+      lastKnownLat = latitude;
+      lastKnownLng = longitude;
       coordsEl.textContent =
         `現在地：${latitude.toFixed(6)}, ${longitude.toFixed(6)}（精度 約${Math.round(accuracy)}m）`;
 
@@ -730,8 +787,12 @@ out center 30;
       spokenKeysInSession.clear();
       speechStack = [];
       isSpeaking = false;
+      skipRequested = false;
       lastSearchLat = null;
       lastSearchLng = null;
+      lastKnownLat = null;
+      lastKnownLng = null;
+      lastAnnouncedArea = null;
       updateStackInfo();
 
       watchId = navigator.geolocation.watchPosition(handlePosition, handleError, {
@@ -739,7 +800,7 @@ out center 30;
         maximumAge: 5000,
         timeout: 15000
       });
-      statusEl.textContent = "状態：案内中（関連キーワード拡張ガイド）";
+      statusEl.textContent = "状態：案内中（統合・操作拡張ガイド）";
       addLog("ガイドを開始しました（今回のセッションの案内履歴をリセット）。");
     });
 
@@ -752,6 +813,7 @@ out center 30;
         window.speechSynthesis.cancel();
       }
       isSpeaking = false;
+      skipRequested = false;
       statusEl.textContent = "状態：停止中";
       addLog("ガイドを停止しました。");
     });
@@ -761,8 +823,48 @@ out center 30;
       speechStack = [];
       lastSearchLat = null;
       lastSearchLng = null;
+      lastAnnouncedArea = null;
       updateStackInfo();
       addLog("スタックと案内履歴をリセットしました。");
+    });
+
+    document.getElementById("retryBtn").addEventListener("click", () => {
+      if (lastKnownLat === null || lastKnownLng === null) {
+        addLog("再検索できません：まだ現在地が取得できていません。");
+        return;
+      }
+      if (isChecking) {
+        addLog("現在すでに検索中です。完了後に再度お試しください。");
+        return;
+      }
+      lastSearchLat = lastKnownLat;
+      lastSearchLng = lastKnownLng;
+      addLog(`手動再検索を実行します（履歴${spokenKeysInSession.size}件は保持）。`);
+      runSearchAndStack(lastKnownLat, lastKnownLng);
+    });
+
+    document.getElementById("skipBtn").addEventListener("click", () => {
+      if (!("speechSynthesis" in window)) {
+        addLog("このブラウザは音声読み上げに未対応です。");
+        return;
+      }
+
+      const wasSpeaking = isSpeaking || window.speechSynthesis.speaking;
+      if (wasSpeaking) {
+        skipRequested = true;
+        isSpeaking = false;
+        window.speechSynthesis.cancel();
+        addLog("現在の読み上げをスキップして次へ送ります。");
+      } else if (speechStack.length === 0) {
+        addLog("スキップできる待機テーマがありません。");
+        return;
+      } else {
+        addLog("次の待機テーマへ進みます。");
+      }
+
+      setTimeout(() => {
+        consumeNextSpeech();
+      }, 80);
     });
   </script>
 </body>
