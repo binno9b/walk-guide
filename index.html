@@ -166,7 +166,7 @@
 
   <script>
     const ROAD_SEARCH_RADIUS_METERS = 250; // 近くの道・大通りを探す半径（m）
-    const OSM_SEARCH_RADIUS_METERS = 350;  // OSM（公園・神社・寺院・史跡）の半径（m）
+    const OSM_SEARCH_RADIUS_METERS = 220;  // OSM（公園・神社・寺院・史跡）の半径（m・軽量化）
     const SPOT_SEARCH_RADIUS_METERS = 600; // Wikipedia周辺施設検索の半径（m）
     const RE_SEARCH_MOVE_METERS = 150;     // 前回検索からこの距離動いたら再検索
 
@@ -892,9 +892,8 @@
     // 道路とOSMスポット（公園・神社・寺院・史跡）を1回のOverpassクエリでまとめて取得
     async function fetchNearbyOsmData(lat, lng) {
       const query = `
-[out:json][timeout:15];
+[out:json][timeout:12];
 (
-  way["highway"]["name"](around:${ROAD_SEARCH_RADIUS_METERS},${lat},${lng});
   node["leisure"="park"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
   way["leisure"="park"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
   node["amenity"="place_of_worship"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
@@ -902,7 +901,7 @@
   node["historic"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
   way["historic"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
 );
-out center 30;
+out center 25;
 `.trim();
 
       const cacheKey = buildOsmCacheKey(lat, lng);
@@ -938,12 +937,7 @@ out center 30;
 
         const dist = getDistanceMeters(lat, lng, spotLat, spotLng);
 
-        if (el.type === "way" && tags.highway) {
-          const prev = roadMap.get(name);
-          if (!prev || dist < prev.dist) {
-            roadMap.set(name, { name, dist });
-          }
-        }
+
 
         const categoryLabel = classifyOsmSpot(tags);
         if (categoryLabel !== "スポット") {
