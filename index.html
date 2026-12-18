@@ -134,6 +134,17 @@
           <option value="1.25">1.25x（速め）</option>
         </select>
       </div>
+      <div class="control-item">
+        <label for="distanceIntervalSelect"><strong>距離アナウンス：</strong></label>
+        <select id="distanceIntervalSelect">
+          <option value="0">オフ</option>
+          <option value="250">250mごと</option>
+          <option value="500" selected>500mごと</option>
+          <option value="1000">1kmごと</option>
+          <option value="1500">1.5kmごと</option>
+          <option value="2000">2kmごと</option>
+        </select>
+      </div>
     </div>
 
     <p id="status">状態：待機中</p>
@@ -182,6 +193,7 @@
     let isSpeaking = false;
     let isChecking = false;
     let skipRequested = false;
+    let hasAnnouncedSearchingInBatch = false;
 
     let lastSearchLat = null;
     let lastSearchLng = null;
@@ -197,6 +209,11 @@
     let lastElevationLng = null;
     const ELEVATION_ANNOUNCE_DELTA_METERS = 6; // 前回から6m以上高低差が出たら案内
 
+    let totalWalkedMeters = 0;
+    let nextDistanceMilestoneMeters = 500;
+    let lastDistanceAnchorLat = null;
+    let lastDistanceAnchorLng = null;
+
     let wakeLockSentinel = null;
     let wakeLockWanted = false;
 
@@ -206,6 +223,7 @@
     const placeInfoEl = document.getElementById("placeInfo");
     const sentenceCountSelectEl = document.getElementById("sentenceCountSelect");
     const rateSelectEl = document.getElementById("rateSelect");
+    const distanceIntervalSelectEl = document.getElementById("distanceIntervalSelect");
     const logEl = document.getElementById("log");
 
     function appendLogRow(buildContent) {
@@ -298,6 +316,30 @@
     function getSelectedSpeechRate() {
       const val = Number(rateSelectEl.value);
       return Number.isFinite(val) && val >= 0.5 && val <= 2.0 ? val : 1.05;
+    }
+
+    function getDistanceIntervalMeters() {
+      const val = Number(distanceIntervalSelectEl.value);
+      return Number.isFinite(val) && val > 0 ? val : 0;
+    }
+
+    function formatDistanceLabel(meters) {
+      if (meters >= 1000) {
+        const km = meters / 1000;
+        return `${Number.isInteger(km) ? km : km.toFixed(1)}キロメートル`;
+      }
+      return `${Math.round(meters)}メートル`;
+    }
+
+    function createDistanceEntry(milestoneMeters) {
+      const label = formatDistanceLabel(milestoneMeters);
+      return {
+        key: `dist-${milestoneMeters}-${Date.now()}`,
+        source: "area",
+        title: `移動距離（${label}）`,
+        kind: "距離",
+        directSpeechText: `ここまで約${label}歩きました。`
+      };
     }
 
     function updateStackInfo() {
@@ -609,7 +651,9 @@
       }
     }
 
-    function speakText(text, title, sourceUrl = "") {
+    function speakText(text, title, sourceUrl = "", options = {}) {
+      const { autoContinue = true } = options;
+
       if (!("speechSynthesis" in window)) {
         addLog("このブラウザは音声読み上げに未対応です。");
         return;
@@ -636,7 +680,9 @@
           return;
         }
         addLog(`読み上げ完了【${title}】`);
-        consumeNextSpeech();
+        if (autoContinue) {
+          consumeNextSpeech();
+        }
       };
       utterance.onerror = (event) => {
         isSpeaking = false;
@@ -645,7 +691,9 @@
           return;
         }
         addLog(`読み上げエラー【${title}】（${event?.error || "unknown"}）`);
-        consumeNextSpeech();
+        if (autoContinue) {
+          consumeNextSpeech();
+        }
       };
 
       window.speechSynthesis.speak(utterance);
@@ -1012,6 +1060,17 @@ out center 30;
       if (isChecking) return;
       isChecking = true;
 
+      const currentlySpeaking = isSpeaking || Boolean(window.speechSynthesis?.speaking);
+      if (
+        !currentlySpeaking &&
+        speechStack.length === 0 &&
+        !hasAnnouncedSearchingInBatch &&
+        lastSearchLat !== null
+      ) {
+        hasAnnouncedSearchingInBatch = true;
+        speakText("周辺の情報を検索中です。", "検索中", "", { autoContinue: false });
+      }
+
       try {
         const placeEntries = [];
         const roadEntries = [];
@@ -1168,6 +1227,9 @@ out center 30;
           ...wikiFacilityEntries
         ];
         pushBatchToStackInPopOrder(orderedBatch);
+        if (orderedBatch.length > 0) {
+          hasAnnouncedSearchingInBatch = false;
+        }
 
         // 住所・町域が切り替わったら「〇〇に入りました」を最上位へ割り込ませる
         const currentArea = pickCurrentAreaLabel(foundPlaceNames);
@@ -1265,12 +1327,52 @@ out center 30;
       addLog(`読み上げ速度を「${getSelectedSpeechRate().toFixed(2)}x」に設定しました（次の発話から反映）。`);
     });
 
+    distanceIntervalSelectEl.addEventListener("change", () => {
+      const interval = getDistanceIntervalMeters();
+      if (interval === 0) {
+        addLog("距離アナウンスをオフにしました。");
+        return;
+      }
+      nextDistanceMilestoneMeters =
+        Math.floor(totalWalkedMeters / interval) * interval + interval;
+      addLog(
+        `距離アナウンスを「${formatDistanceLabel(interval)}ごと」に設定しました（次の目安：約${formatDistanceLabel(nextDistanceMilestoneMeters)}）。`
+      );
+    });
+
     function handlePosition(pos) {
       const { latitude, longitude, accuracy } = pos.coords;
+      const prevLat = lastKnownLat;
+      const prevLng = lastKnownLng;
+
       lastKnownLat = latitude;
       lastKnownLng = longitude;
       coordsEl.textContent =
         `現在地：${latitude.toFixed(6)}, ${longitude.toFixed(6)}（精度 約${Math.round(accuracy)}m）`;
+
+      if (prevLat !== null && prevLng !== null) {
+        const stepMeters = getDistanceMeters(prevLat, prevLng, latitude, longitude);
+        // GPSの微小ブレや極端な瞬間ジャンプを除外して累計
+        const maxPlausibleStep = Number.isFinite(accuracy) ? Math.max(80, accuracy * 2.5) : 120;
+        if (stepMeters >= 3 && stepMeters <= maxPlausibleStep) {
+          totalWalkedMeters += stepMeters;
+        }
+      }
+
+      const interval = getDistanceIntervalMeters();
+      if (interval > 0 && totalWalkedMeters >= nextDistanceMilestoneMeters) {
+        const announcedMilestone = nextDistanceMilestoneMeters;
+        while (totalWalkedMeters >= nextDistanceMilestoneMeters) {
+          nextDistanceMilestoneMeters += interval;
+        }
+        const distEntry = createDistanceEntry(announcedMilestone);
+        speechStack.push(distEntry);
+        updateStackInfo();
+        addLog(`距離アナウンス：${distEntry.directSpeechText}（累計 約${Math.round(totalWalkedMeters)}m）`);
+        if (!isSpeaking && !window.speechSynthesis?.speaking) {
+          consumeNextSpeech();
+        }
+      }
 
       const movedEnough =
         lastSearchLat === null ||
@@ -1312,6 +1414,10 @@ out center 30;
       lastElevationMeters = null;
       lastElevationLat = null;
       lastElevationLng = null;
+      totalWalkedMeters = 0;
+      nextDistanceMilestoneMeters = getDistanceIntervalMeters() || 500;
+      lastDistanceAnchorLat = null;
+      lastDistanceAnchorLng = null;
       updateStackInfo();
 
       watchId = navigator.geolocation.watchPosition(handlePosition, handleError, {
@@ -1319,8 +1425,12 @@ out center 30;
         maximumAge: 5000,
         timeout: 15000
       });
+      hasAnnouncedSearchingInBatch = false;
+
       statusEl.textContent = "状態：案内中（全機能統合ガイド）";
       addLog("ガイドを開始しました（今回のセッションの案内履歴をリセット）。");
+
+      speakText("音声ガイドを開始します。", "ガイド開始", "", { autoContinue: false });
 
       wakeLockWanted = true;
       requestScreenWakeLock("start");
@@ -1351,6 +1461,11 @@ out center 30;
       lastElevationMeters = null;
       lastElevationLat = null;
       lastElevationLng = null;
+      totalWalkedMeters = 0;
+      nextDistanceMilestoneMeters = getDistanceIntervalMeters() || 500;
+      lastDistanceAnchorLat = null;
+      lastDistanceAnchorLng = null;
+      hasAnnouncedSearchingInBatch = false;
       updateStackInfo();
       addLog("スタックと案内履歴をリセットしました。");
     });
