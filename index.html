@@ -66,6 +66,12 @@
       background: #fff;
       color: #111827;
     }
+    .control-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-right: 12px;
+    }
     .spot {
       font-weight: bold;
       color: #1d4ed8;
@@ -105,17 +111,29 @@
     <button id="skipBtn" class="secondary" type="button">次へ（スキップ）</button>
 
     <div class="control-row">
-      <label for="sentenceCountSelect"><strong>読み上げ分量：</strong></label>
-      <select id="sentenceCountSelect">
-        <option value="1">1文（サクッと短め）</option>
-        <option value="2">2文（軽め）</option>
-        <option value="3">3文（標準）</option>
-        <option value="4" selected>4文（ややしっかり）</option>
-        <option value="6">6文（たっぷり）</option>
-        <option value="8">8文（じっくり）</option>
-        <option value="intro_all">概要全文</option>
-        <option value="with_body">概要全文＋続き</option>
-      </select>
+      <div class="control-item">
+        <label for="sentenceCountSelect"><strong>読み上げ分量：</strong></label>
+        <select id="sentenceCountSelect">
+          <option value="1">1文（サクッと短め）</option>
+          <option value="2">2文（軽め）</option>
+          <option value="3">3文（標準）</option>
+          <option value="4" selected>4文（ややしっかり）</option>
+          <option value="6">6文（たっぷり）</option>
+          <option value="8">8文（じっくり）</option>
+          <option value="intro_all">概要全文</option>
+          <option value="with_body">概要全文＋続き</option>
+        </select>
+      </div>
+      <div class="control-item">
+        <label for="rateSelect"><strong>読み上げ速度：</strong></label>
+        <select id="rateSelect">
+          <option value="0.85">0.85x（ゆっくり）</option>
+          <option value="0.95">0.95x（ややゆっくり）</option>
+          <option value="1.05" selected>1.05x（標準）</option>
+          <option value="1.15">1.15x（やや速め）</option>
+          <option value="1.25">1.25x（速め）</option>
+        </select>
+      </div>
     </div>
 
     <p id="status">状態：待機中</p>
@@ -170,6 +188,14 @@
     let lastKnownLat = null;
     let lastKnownLng = null;
     let lastAnnouncedArea = null;
+    let lastAnnouncedCityWard = null;
+    const weatherCache = new Map(); // key: cityWard, value: { fetchedAt, summaryText }
+    const WEATHER_CACHE_TTL_MS = 2 * 60 * 60 * 1000; // 2時間キャッシュ
+
+    let lastElevationMeters = null;
+    let lastElevationLat = null;
+    let lastElevationLng = null;
+    const ELEVATION_ANNOUNCE_DELTA_METERS = 6; // 前回から6m以上高低差が出たら案内
 
     let wakeLockSentinel = null;
     let wakeLockWanted = false;
@@ -179,6 +205,7 @@
     const stackInfoEl = document.getElementById("stackInfo");
     const placeInfoEl = document.getElementById("placeInfo");
     const sentenceCountSelectEl = document.getElementById("sentenceCountSelect");
+    const rateSelectEl = document.getElementById("rateSelect");
     const logEl = document.getElementById("log");
 
     function appendLogRow(buildContent) {
@@ -269,6 +296,11 @@
       return `${modeInfo.maxSentences}文`;
     }
 
+    function getSelectedSpeechRate() {
+      const val = Number(rateSelectEl.value);
+      return Number.isFinite(val) && val >= 0.5 && val <= 2.0 ? val : 1.05;
+    }
+
     function updateStackInfo() {
       const nextItem = speechStack[speechStack.length - 1];
       const nextLabel = nextItem ? `（次[${nextItem.kind}]：${nextItem.title}）` : "";
@@ -357,6 +389,103 @@
         title: `${areaName}に入りました`,
         kind: "エリア",
         directSpeechText: `${areaName}に入りました${hierarchyText}。`
+      };
+    }
+
+    function weatherCodeToJa(code) {
+      if (code === 0) return "快晴";
+      if (code === 1 || code === 2) return "晴れ";
+      if (code === 3) return "曇り";
+      if (code === 45 || code === 48) return "霧";
+      if (code >= 51 && code <= 57) return "霧雨";
+      if (code >= 61 && code <= 67) return "雨";
+      if (code >= 71 && code <= 77) return "雪";
+      if (code >= 80 && code <= 82) return "にわか雨";
+      if (code >= 85 && code <= 86) return "にわか雪";
+      if (code >= 95) return "雷雨";
+      return "変わりやすい天気";
+    }
+
+    async function fetchWeatherSummary(cityWard, lat, lng) {
+      const cached = weatherCache.get(cityWard);
+      if (cached && Date.now() - cached.fetchedAt < WEATHER_CACHE_TTL_MS) {
+        return { text: cached.summaryText, fromCache: true };
+      }
+
+      const params = new URLSearchParams({
+        latitude: String(lat),
+        longitude: String(lng),
+        current: "temperature_2m,weather_code",
+        daily: "weather_code,temperature_2m_max,precipitation_probability_max",
+        timezone: "Asia/Tokyo",
+        forecast_days: "1"
+      });
+
+      const url = `https://api.open-meteo.com/v1/forecast?${params.toString()}`;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      const res = await fetch(url, { signal: controller.signal });
+      clearTimeout(timer);
+      if (!res.ok) throw new Error(`天気API HTTP ${res.status}`);
+
+      const data = await res.json();
+      const curTemp = data?.current?.temperature_2m;
+      const curCode = data?.current?.weather_code;
+      const maxTemp = data?.daily?.temperature_2m_max?.[0];
+      const precipProb = data?.daily?.precipitation_probability_max?.[0];
+
+      const parts = [];
+      if (typeof curCode === "number") {
+        parts.push(`現在の天気は${weatherCodeToJa(curCode)}`);
+      }
+      if (typeof curTemp === "number") {
+        parts.push(`気温は${Math.round(curTemp)}度`);
+      }
+      if (typeof maxTemp === "number") {
+        parts.push(`最高気温は${Math.round(maxTemp)}度の予報`);
+      }
+      if (typeof precipProb === "number") {
+        parts.push(`降水確率は${Math.round(precipProb)}パーセント`);
+      }
+
+      const summaryText = parts.length > 0 ? `今日の${parts.join("、")}です。` : "";
+      if (summaryText) {
+        weatherCache.set(cityWard, { fetchedAt: Date.now(), summaryText });
+      }
+      return { text: summaryText, fromCache: false };
+    }
+
+    async function fetchGsiElevation(lat, lng) {
+      const params = new URLSearchParams({
+        lon: String(lng),
+        lat: String(lat),
+        output: "json"
+      });
+      const url = `https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php?${params.toString()}`;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 6000);
+      const res = await fetch(url, { signal: controller.signal });
+      clearTimeout(timer);
+      if (!res.ok) throw new Error(`標高API HTTP ${res.status}`);
+      const data = await res.json();
+      const elev = Number(data?.elevation);
+      return Number.isFinite(elev) ? elev : null;
+    }
+
+    function createElevationEntry(deltaMeters, currentElevMeters) {
+      const absDelta = Math.round(Math.abs(deltaMeters));
+      const direction = deltaMeters > 0 ? "上り" : "下り";
+      const phrase =
+        deltaMeters > 0
+          ? `ここから少し上り坂です。標高が約${absDelta}メートル上がりました（現在約${Math.round(currentElevMeters)}メートル）。`
+          : `ここから少し下り坂です。標高が約${absDelta}メートル下がりました（現在約${Math.round(currentElevMeters)}メートル）。`;
+
+      return {
+        key: `elev-${direction}-${Math.round(currentElevMeters)}`,
+        source: "area",
+        title: `地形案内（${direction}${absDelta}m）`,
+        kind: "標高",
+        directSpeechText: phrase
       };
     }
 
@@ -463,7 +592,7 @@
       const speechText = stripReadingParenthesesForSpeech(text) || text;
       const utterance = new SpeechSynthesisUtterance(speechText);
       utterance.lang = "ja-JP";
-      utterance.rate = 1.05;
+      utterance.rate = getSelectedSpeechRate();
 
       utterance.onstart = () => {
         isSpeaking = true;
@@ -571,8 +700,10 @@
         addr.quarter
       ].filter(Boolean);
 
+      const cityWard = (addr.city || addr.town || addr.village || addr.city_district || "").trim();
       return {
         placeCandidates: [...new Set(rawCandidates)],
+        cityWard,
         roadName: typeof addr.road === "string" ? addr.road.trim() : ""
       };
     }
@@ -854,10 +985,12 @@ out center 30;
 
         // 1. 地名（広→狭）と直球検索
         let foundPlaceNames = [];
+        let cityWardName = "";
         let addressRoadName = "";
         try {
           const geoInfo = await fetchReverseGeocode(lat, lng);
           foundPlaceNames = geoInfo.placeCandidates;
+          cityWardName = geoInfo.cityWard;
           addressRoadName = geoInfo.roadName;
         } catch (err) {
           addLog(`逆ジオコーディングスキップ（${err.message}）`);
@@ -1015,6 +1148,63 @@ out center 30;
           );
         }
 
+        // 市・区が切り替わったら、キャッシュ付きで今日の天気を1回だけ割り込ませる
+        if (cityWardName && cityWardName !== lastAnnouncedCityWard) {
+          const prevCityWard = lastAnnouncedCityWard;
+          lastAnnouncedCityWard = cityWardName;
+          try {
+            const { text: weatherText, fromCache } = await fetchWeatherSummary(cityWardName, lat, lng);
+            if (weatherText) {
+              const weatherEntry = {
+                key: `weather-${cityWardName}`,
+                source: "area",
+                title: `${cityWardName}の天気`,
+                kind: "天気",
+                directSpeechText: `${cityWardName}エリアの${weatherText}`
+              };
+              speechStack = speechStack.filter((item) => item.key !== weatherEntry.key);
+              speechStack.push(weatherEntry);
+              updateStackInfo();
+              addLog(
+                `天気案内（${prevCityWard ? `${prevCityWard}→` : ""}${cityWardName}${fromCache ? "・キャッシュ" : ""}）：${weatherText}`
+              );
+            }
+          } catch (err) {
+            addLog(`天気取得スキップ（${err.message}）`);
+          }
+        }
+
+        // 国土地理院の標高APIで高低差を検知したら地形コメントを割り込ませる
+        try {
+          const elev = await fetchGsiElevation(lat, lng);
+          if (elev !== null) {
+            if (lastElevationMeters === null) {
+              lastElevationMeters = elev;
+              lastElevationLat = lat;
+              lastElevationLng = lng;
+              addLog(`標高取得：約${Math.round(elev)}m（基準点として記録）`);
+            } else {
+              const movedFromElev =
+                lastElevationLat !== null && lastElevationLng !== null
+                  ? getDistanceMeters(lastElevationLat, lastElevationLng, lat, lng)
+                  : 0;
+              const delta = elev - lastElevationMeters;
+              if (movedFromElev >= 60 && Math.abs(delta) >= ELEVATION_ANNOUNCE_DELTA_METERS) {
+                const elevEntry = createElevationEntry(delta, elev);
+                speechStack = speechStack.filter((item) => item.key !== elevEntry.key);
+                speechStack.push(elevEntry);
+                updateStackInfo();
+                addLog(`地形案内：${elevEntry.directSpeechText}`);
+                lastElevationMeters = elev;
+                lastElevationLat = lat;
+                lastElevationLng = lng;
+              }
+            }
+          }
+        } catch (err) {
+          addLog(`標高取得スキップ（${err.message}）`);
+        }
+
         const placeText = foundPlaceNames.length > 0 ? foundPlaceNames.join(" → ") : "なし";
         placeInfoEl.textContent =
           `地名（広→狭）：${placeText}（${placeEntries.length}件） ／ 道：${roadEntries.length}件 ／ 関連：${Math.min(relatedEntries.length, 6)}件 ／ OSM：${osmEntries.length}件 ／ Wiki施設：${wikiFacilityEntries.length}件`;
@@ -1032,6 +1222,10 @@ out center 30;
 
     sentenceCountSelectEl.addEventListener("change", () => {
       addLog(`読み上げ分量を「${getSelectedSentenceLabel()}」に設定しました。`);
+    });
+
+    rateSelectEl.addEventListener("change", () => {
+      addLog(`読み上げ速度を「${getSelectedSpeechRate().toFixed(2)}x」に設定しました（次の発話から反映）。`);
     });
 
     function handlePosition(pos) {
@@ -1077,6 +1271,10 @@ out center 30;
       lastKnownLat = null;
       lastKnownLng = null;
       lastAnnouncedArea = null;
+      lastAnnouncedCityWard = null;
+      lastElevationMeters = null;
+      lastElevationLat = null;
+      lastElevationLng = null;
       updateStackInfo();
 
       watchId = navigator.geolocation.watchPosition(handlePosition, handleError, {
@@ -1112,6 +1310,10 @@ out center 30;
       lastSearchLat = null;
       lastSearchLng = null;
       lastAnnouncedArea = null;
+      lastAnnouncedCityWard = null;
+      lastElevationMeters = null;
+      lastElevationLat = null;
+      lastElevationLng = null;
       updateStackInfo();
       addLog("スタックと案内履歴をリセットしました。");
     });
