@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>街歩き音声ガイド（統合・操作拡張版）</title>
+  <title>街歩き音声ガイド（全機能統合版）</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
@@ -67,13 +67,21 @@
       color: #e5e7eb;
       padding: 12px;
       border-radius: 10px;
-      max-height: 280px;
+      max-height: 320px;
       overflow-y: auto;
+    }
+    .log .log-line {
+      margin-bottom: 4px;
+    }
+    .log a {
+      color: #93c5fd;
+      text-decoration: underline;
+      word-break: break-all;
     }
   </style>
 </head>
 <body>
-  <h2>街歩き音声ガイド（統合・操作拡張版）</h2>
+  <h2>街歩き音声ガイド（全機能統合版）</h2>
 
   <div class="card">
     <button id="startBtn">ガイド開始</button>
@@ -83,7 +91,7 @@
     <button id="skipBtn" class="secondary">次へ（スキップ）</button>
 
     <div class="control-row">
-      <label for="sentenceCountSelect"><strong>読み上げ文数：</strong></label>
+      <label for="sentenceCountSelect"><strong>読み上げ分量：</strong></label>
       <select id="sentenceCountSelect">
         <option value="1">1文（サクッと短め）</option>
         <option value="2">2文（軽め）</option>
@@ -91,6 +99,8 @@
         <option value="4" selected>4文（ややしっかり）</option>
         <option value="6">6文（たっぷり）</option>
         <option value="8">8文（じっくり）</option>
+        <option value="intro_all">概要全文</option>
+        <option value="with_body">概要全文＋続き</option>
       </select>
     </div>
 
@@ -110,7 +120,10 @@
     const OSM_SEARCH_RADIUS_METERS = 350;  // OSM（公園・神社・寺院・史跡）の半径（m）
     const SPOT_SEARCH_RADIUS_METERS = 600; // Wikipedia周辺施設検索の半径（m）
     const RE_SEARCH_MOVE_METERS = 150;     // 前回検索からこの距離動いたら再検索
-    const SPEECH_MAX_CHARS = 600;          // 読み上げ文字数の上限目安
+
+    const SPEECH_MAX_CHARS_NORMAL = 600;
+    const SPEECH_MAX_CHARS_INTRO_ALL = 1200;
+    const SPEECH_MAX_CHARS_WITH_BODY = 2000;
 
     // 地名・通り名から広げる関連キーワードの接尾辞
     const PLACE_RELATED_SUFFIXES = ["歴史", "宿場", "川", "周辺"];
@@ -138,6 +151,9 @@
     let lastKnownLng = null;
     let lastAnnouncedArea = null;
 
+    let wakeLockSentinel = null;
+    let wakeLockWanted = false;
+
     const statusEl = document.getElementById("status");
     const coordsEl = document.getElementById("coords");
     const stackInfoEl = document.getElementById("stackInfo");
@@ -145,14 +161,63 @@
     const sentenceCountSelectEl = document.getElementById("sentenceCountSelect");
     const logEl = document.getElementById("log");
 
-    function addLog(message) {
+    function appendLogRow(buildContent) {
       const time = new Date().toLocaleTimeString("ja-JP");
-      logEl.textContent = `[${time}] ${message}\n` + logEl.textContent;
+      const line = document.createElement("div");
+      line.className = "log-line";
+
+      const timeSpan = document.createElement("span");
+      timeSpan.textContent = `[${time}] `;
+      line.appendChild(timeSpan);
+
+      buildContent(line);
+      logEl.prepend(line);
     }
 
-    function getSelectedSentenceCount() {
-      const val = Number(sentenceCountSelectEl.value);
-      return Number.isFinite(val) && val >= 1 ? val : 4;
+    function addLog(message) {
+      appendLogRow((line) => {
+        const msgSpan = document.createElement("span");
+        msgSpan.textContent = message;
+        line.appendChild(msgSpan);
+      });
+    }
+
+    function addLogLink(message, url, label = url) {
+      appendLogRow((line) => {
+        const msgSpan = document.createElement("span");
+        msgSpan.textContent = `${message} `;
+        line.appendChild(msgSpan);
+
+        if (url) {
+          const link = document.createElement("a");
+          link.href = url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = label;
+          line.appendChild(link);
+        }
+      });
+    }
+
+    function buildWikipediaUrl(pageid) {
+      return `https://ja.wikipedia.org/?curid=${encodeURIComponent(String(pageid))}`;
+    }
+
+    function getSpeechMode() {
+      const val = sentenceCountSelectEl.value;
+      if (val === "intro_all" || val === "with_body") return val;
+      const num = Number(val);
+      return {
+        mode: "sentences",
+        maxSentences: Number.isFinite(num) && num >= 1 ? num : 4
+      };
+    }
+
+    function getSelectedSentenceLabel() {
+      const modeInfo = getSpeechMode();
+      if (modeInfo === "intro_all") return "概要全文";
+      if (modeInfo === "with_body") return "概要全文＋続き";
+      return `${modeInfo.maxSentences}文`;
     }
 
     function updateStackInfo() {
@@ -176,24 +241,44 @@
       return R * c;
     }
 
-    function formatSpeechText(
-      rawText,
-      maxSentences = getSelectedSentenceCount(),
-      maxChars = SPEECH_MAX_CHARS
-    ) {
-      if (!rawText) return "";
+    function splitSentencesJa(rawText) {
+      if (!rawText) return [];
       const cleaned = rawText.replace(/\s+/g, " ").trim();
       const rawParts = cleaned.match(/[^。．！？]+[。．！？]?/g) || [];
-      const sentences = rawParts
+      return rawParts
         .map((s) => s.trim())
         .filter((s) => s.length > 0 && !/^[。．！？]+$/.test(s));
+    }
 
-      let summary = sentences.slice(0, maxSentences).join("");
+    function clampByChars(text, maxChars) {
+      if (!text || text.length <= maxChars) return text;
+      return text.slice(0, maxChars).replace(/[、，。．！？\s]+$/, "") + "…";
+    }
 
-      if (summary.length > maxChars) {
-        summary = summary.slice(0, maxChars).replace(/[、，。．！？\s]+$/, "") + "…";
+    function formatSpeechText(rawText, maxSentences, maxChars = SPEECH_MAX_CHARS_NORMAL) {
+      const sentences = splitSentencesJa(rawText);
+      const summary = sentences.slice(0, maxSentences).join("");
+      return clampByChars(summary, maxChars);
+    }
+
+    // ひらがな・カタカナ・長音・中黒・空白のみの括弧を除去（読み上げ用）
+    function stripReadingParenthesesForSpeech(text) {
+      if (!text) return "";
+
+      const readingOnlyPattern =
+        /[（(]\s*(?:[ぁ-ゖァ-ンー・･・\s・ ]+)\s*[）)]/g;
+
+      let result = text;
+      let prev = "";
+      while (result !== prev) {
+        prev = result;
+        result = result.replace(readingOnlyPattern, "");
       }
-      return summary;
+
+      return result
+        .replace(/\s{2,}/g, " ")
+        .replace(/\s+([。．、，！？])/g, "$1")
+        .trim();
     }
 
     // 受け取った配列の「先頭要素」が最初に pop() されるよう、逆順でスタック末尾へ積む
@@ -266,41 +351,79 @@
         }
         spokenKeysInSession.add(nextEntry.key);
 
+        const modeInfo = getSpeechMode();
+        const osmSentenceCount =
+          modeInfo === "intro_all" ? 4 : modeInfo === "with_body" ? 5 : modeInfo.maxSentences;
+
         if (nextEntry.source === "osm") {
-          const message = buildOsmSpeechText(nextEntry.spot, getSelectedSentenceCount());
+          const message = buildOsmSpeechText(nextEntry.spot, osmSentenceCount);
           speakText(message, nextEntry.title);
           return;
         }
 
+        const wikiUrl = buildWikipediaUrl(nextEntry.pageid);
+
         try {
+          if (modeInfo === "intro_all" || modeInfo === "with_body") {
+            const { introText, continuationChunks } = await fetchWikiRichExtract(nextEntry.pageid);
+            const introSentences = splitSentencesJa(introText);
+            let combined = introSentences.join("");
+
+            if (modeInfo === "with_body" && continuationChunks.length > 0) {
+              const contParts = continuationChunks.map((c) => {
+                const sentences = splitSentencesJa(c.text).slice(0, 3).join("");
+                return c.heading ? `続いて、${c.heading}について。${sentences}` : sentences;
+              });
+              combined = `${combined} ${contParts.join(" ")}`.trim();
+            }
+
+            const maxChars =
+              modeInfo === "with_body"
+                ? SPEECH_MAX_CHARS_WITH_BODY
+                : SPEECH_MAX_CHARS_INTRO_ALL;
+            const bodyText = clampByChars(combined, maxChars);
+
+            const message = bodyText
+              ? `${nextEntry.introPrefix}${bodyText}`
+              : `${nextEntry.introPrefix}${nextEntry.title}についての記事が見つかりました。`;
+
+            speakText(message, nextEntry.title, wikiUrl);
+            return;
+          }
+
           const extract = await fetchWikiSummary(nextEntry.pageid);
-          const bodyText = formatSpeechText(extract, getSelectedSentenceCount());
+          const bodyText = formatSpeechText(extract, modeInfo.maxSentences);
           const message = bodyText
             ? `${nextEntry.introPrefix}${bodyText}`
             : `${nextEntry.introPrefix}${nextEntry.title}についての記事が見つかりました。`;
 
-          speakText(message, nextEntry.title);
+          speakText(message, nextEntry.title, wikiUrl);
           return;
         } catch (err) {
-          addLog(`概要取得エラー【${nextEntry.title}】：${err.message}`);
+          addLogLink(`概要取得エラー【${nextEntry.title}】：${err.message}`, wikiUrl, "Wikipediaで確認");
         }
       }
     }
 
-    function speakText(text, title) {
+    function speakText(text, title, sourceUrl = "") {
       if (!("speechSynthesis" in window)) {
         addLog("このブラウザは音声読み上げに未対応です。");
         return;
       }
 
-      const utterance = new SpeechSynthesisUtterance(text);
+      const speechText = stripReadingParenthesesForSpeech(text) || text;
+      const utterance = new SpeechSynthesisUtterance(speechText);
       utterance.lang = "ja-JP";
       utterance.rate = 1.05;
 
       utterance.onstart = () => {
         isSpeaking = true;
         skipRequested = false;
-        addLog(`読み上げ開始【${title}】：${text}`);
+        if (sourceUrl) {
+          addLogLink(`読み上げ開始【${title}】：`, sourceUrl, `Wikipedia（${title}）`);
+        } else {
+          addLog(`読み上げ開始【${title}】：${text}`);
+        }
       };
       utterance.onend = () => {
         isSpeaking = false;
@@ -323,6 +446,56 @@
 
       window.speechSynthesis.speak(utterance);
     }
+
+    // Screen Wake Lock API 制御
+    async function requestScreenWakeLock(reason = "") {
+      if (!wakeLockWanted) return;
+      if (!("wakeLock" in navigator) || typeof navigator.wakeLock?.request !== "function") {
+        if (reason === "start") {
+          addLog("画面スリープ防止：このブラウザは Wake Lock API に未対応です。");
+        }
+        return;
+      }
+      if (document.visibilityState !== "visible") return;
+      if (wakeLockSentinel && !wakeLockSentinel.released) return;
+
+      try {
+        wakeLockSentinel = await navigator.wakeLock.request("screen");
+        wakeLockSentinel.addEventListener("release", () => {
+          wakeLockSentinel = null;
+          if (wakeLockWanted && document.visibilityState === "visible") {
+            addLog("画面スリープ防止：ロックが解除されました（復帰時に再試行します）。");
+          }
+        });
+        addLog(
+          reason === "resume"
+            ? "画面スリープ防止：復帰して再有効化しました。"
+            : "画面スリープ防止：有効化しました。"
+        );
+      } catch (err) {
+        addLog(`画面スリープ防止：取得できませんでした（${err.message}）`);
+      }
+    }
+
+    async function releaseScreenWakeLock(clearWanted = true) {
+      if (clearWanted) {
+        wakeLockWanted = false;
+      }
+      if (wakeLockSentinel) {
+        try {
+          await wakeLockSentinel.release();
+        } catch (_) {
+          // 解除済みは無視
+        }
+        wakeLockSentinel = null;
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && wakeLockWanted) {
+        requestScreenWakeLock("resume");
+      }
+    });
 
     // 1. 逆ジオコーディングで地名候補（広い範囲→狭い範囲）と住所上の道路名を取得
     async function fetchReverseGeocode(lat, lng) {
@@ -536,7 +709,7 @@ out center 30;
       return data?.query?.geosearch || [];
     }
 
-    // Wikipedia 記事の概要を取得
+    // Wikipedia 記事の概要を取得（文数指定モード用）
     async function fetchWikiSummary(pageid) {
       const params = new URLSearchParams({
         action: "query",
@@ -554,6 +727,68 @@ out center 30;
       const data = await res.json();
       const page = data?.query?.pages?.[String(pageid)];
       return page?.extract || "";
+    }
+
+    // HTML抽出から「概要全文」と「続く内容（見出し＋本文）」を分離取得
+    async function fetchWikiRichExtract(pageid) {
+      const params = new URLSearchParams({
+        action: "query",
+        prop: "extracts",
+        explaintext: "",
+        redirects: "1",
+        pageids: String(pageid),
+        format: "json",
+        origin: "*"
+      });
+
+      const url = `https://ja.wikipedia.org/w/api.php?${params.toString()}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`本文取得 HTTP ${res.status}`);
+      const data = await res.json();
+      const page = data?.query?.pages?.[String(pageid)];
+      const html = page?.extract || "";
+
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const children = [...doc.body.children];
+
+      const introParagraphs = [];
+      const continuationChunks = [];
+      let reachedHeading = false;
+      let currentHeading = "";
+
+      for (const el of children) {
+        const tag = el.tagName;
+        if (tag === "H2" || tag === "H3") {
+          reachedHeading = true;
+          currentHeading = (el.textContent || "").replace(/\[[^\]]*\]/g, "").trim();
+          if (/^(脚注|出典|参考文献|関連項目|外部リンク|ギャラリー)$/.test(currentHeading)) {
+            currentHeading = "__SKIP__";
+          }
+          continue;
+        }
+
+        if (tag === "P") {
+          const text = (el.textContent || "")
+            .replace(/\[[^\]]*\]/g, "")
+            .replace(/\s+/g, " ")
+            .trim();
+          if (!text) continue;
+
+          if (!reachedHeading) {
+            introParagraphs.push(text);
+          } else if (currentHeading !== "__SKIP__" && continuationChunks.length < 3) {
+            continuationChunks.push({
+              heading: currentHeading,
+              text
+            });
+          }
+        }
+      }
+
+      return {
+        introText: introParagraphs.join(" "),
+        continuationChunks
+      };
     }
 
     async function runSearchAndStack(lat, lng) {
@@ -747,7 +982,7 @@ out center 30;
     }
 
     sentenceCountSelectEl.addEventListener("change", () => {
-      addLog(`読み上げ文数を「${getSelectedSentenceCount()}文」に設定しました。`);
+      addLog(`読み上げ分量を「${getSelectedSentenceLabel()}」に設定しました。`);
     });
 
     function handlePosition(pos) {
@@ -800,8 +1035,11 @@ out center 30;
         maximumAge: 5000,
         timeout: 15000
       });
-      statusEl.textContent = "状態：案内中（統合・操作拡張ガイド）";
+      statusEl.textContent = "状態：案内中（全機能統合ガイド）";
       addLog("ガイドを開始しました（今回のセッションの案内履歴をリセット）。");
+
+      wakeLockWanted = true;
+      requestScreenWakeLock("start");
     });
 
     document.getElementById("stopBtn").addEventListener("click", () => {
@@ -814,6 +1052,7 @@ out center 30;
       }
       isSpeaking = false;
       skipRequested = false;
+      releaseScreenWakeLock(true);
       statusEl.textContent = "状態：停止中";
       addLog("ガイドを停止しました。");
     });
