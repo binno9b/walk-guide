@@ -906,6 +906,14 @@ out center 30;
       return title === targetName || title.startsWith(targetName);
     }
 
+    // 道路名向け：完全一致、または「通り・街道・道路・線・坂・橋・バイパス」を含む記事のみ許可
+    function isMatchedRoadTitle(title, targetName) {
+      if (!title || !targetName) return false;
+      if (title === targetName) return true;
+      const roadSuffixPattern = /(通り|街道|道路|線|坂|橋|バイパス)$/;
+      return roadSuffixPattern.test(title) && (title.startsWith(targetName) || title.includes(targetName));
+    }
+
     // 地名・道路名でWikipedia記事を検索（一致・前方一致する記事のみ採用）
     async function searchWikiByExactOrPrefixName(targetName) {
       const params = new URLSearchParams({
@@ -1250,9 +1258,14 @@ out center 30;
         }
 
         const rawRoadCandidates = [];
+        let droppedRoadNonMatchCount = 0;
         for (const road of roadCandidates.slice(0, 6)) {
           const results = await searchWikiByExactOrPrefixName(road.name);
           for (const item of results) {
+            if (!isMatchedRoadTitle(item.title, road.name)) {
+              droppedRoadNonMatchCount += 1;
+              continue;
+            }
             rawRoadCandidates.push({ road, item });
           }
         }
@@ -1452,7 +1465,7 @@ out center 30;
         placeInfoEl.textContent =
           `地名（広→狭）：${placeText}（${placeEntries.length}件） ／ 道：${roadEntries.length}件 ／ 関連：${Math.min(relatedEntries.length, 6)}件 ／ OSM：${osmEntries.length}件 ／ Wiki施設：${wikiFacilityEntries.length}件 ／ 雑学:${triviaShown}件`;
         addLog(
-          `再検索完了：地名${placeEntries.length}件・道${roadEntries.length}件・関連${Math.min(relatedEntries.length, 6)}件・OSM${osmEntries.length}件・Wiki施設${wikiFacilityEntries.length}件・雑学${triviaShown}件を反映（曖昧さ回避${droppedDisambigCount}件除外）`
+          `再検索完了：地名${placeEntries.length}件・道${roadEntries.length}件・関連${Math.min(relatedEntries.length, 6)}件・OSM${osmEntries.length}件・Wiki施設${wikiFacilityEntries.length}件・雑学${triviaShown}件を反映（曖昧さ回避${droppedDisambigCount}件・道路不一致${droppedRoadNonMatchCount}件除外）`
         );
 
         consumeNextSpeech();
