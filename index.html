@@ -321,6 +321,7 @@
     let virtualLastElevationLng = null;
     let isVirtualChecking = false;
     const VIRTUAL_MAX_DRIFT_METERS = 15000; // 仮想基準点から15km超の乖離はGPS跳躍とみなして検索スキップ
+    const VIRTUAL_OSM_MAX_DIST_METERS = 5000; // 仮想OSMスポットの距離上限（5km）
     let realVoiceName = "";
     let virtualVoiceName = "";
 
@@ -1483,7 +1484,15 @@ out center 25;
 
         try {
           const osmData = await fetchNearbyOsmData(vLat, vLng);
-          for (const spot of osmData.spots.slice(0, 3)) {
+          const skippedVirtualOsm = [];
+          for (const spot of osmData.spots.slice(0, 6)) {
+            if (typeof spot.dist === "number" && spot.dist > VIRTUAL_OSM_MAX_DIST_METERS) {
+              skippedVirtualOsm.push(
+                `${spot.title}（約${(spot.dist / 1000).toFixed(1)}km）`
+              );
+              continue;
+            }
+            if (osmEntries.length >= 3) continue;
             const key = `vosm-${spot.key}`;
             if (spokenKeysInSession.has(key) || announcedTitles.has(spot.title)) continue;
             announcedTitles.add(spot.title);
@@ -1495,6 +1504,9 @@ out center 25;
               title: `[仮想] ${spot.title}`,
               kind: `仮想:OSM:${spot.categoryLabel}`
             });
+          }
+          if (skippedVirtualOsm.length > 0) {
+            addLog(`仮想OSM除外（上限${Math.round(VIRTUAL_OSM_MAX_DIST_METERS / 1000)}km）：${skippedVirtualOsm.join("、")}`);
           }
         } catch (_) {}
 
