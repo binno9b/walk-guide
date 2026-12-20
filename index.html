@@ -105,6 +105,7 @@
 
   <div class="card">
     <button id="startBtn" type="button">ガイド開始</button>
+    <button id="pauseBtn" class="secondary" type="button">一時停止</button>
     <button id="stopBtn" class="secondary" type="button">停止</button>
     <button id="resetBtn" class="secondary" type="button">スタック・履歴リセット</button>
     <button id="retryBtn" class="secondary" type="button">再検索</button>
@@ -217,6 +218,7 @@
       <button id="testVoicesBtn" class="secondary" type="button" style="margin-bottom:0; font-size:13px; padding:8px 12px;">声色テスト</button>
     </div>
     <p id="virtualInfo" class="subinfo">仮想現在地：未登録（実移動に合わせて同距離・同方向へ平行移動）</p>
+    <p id="virtualPlaceInfo" class="subinfo">仮想の検索：未実行</p>
   </div>
 
   <div class="card">
@@ -267,6 +269,8 @@
     let isSpeaking = false;
     let isChecking = false;
     let isStopped = true;
+    let isPaused = false;
+    let pausedSpeechPayload = null; // { text, title, sourceUrl, options, epoch }
     let sessionEpoch = 0;
     let currentUtterance = null;
     let skipRequested = false;
@@ -316,10 +320,12 @@
     let virtualLastElevationLat = null;
     let virtualLastElevationLng = null;
     let isVirtualChecking = false;
+    const VIRTUAL_MAX_DRIFT_METERS = 15000; // 仮想基準点から15km超の乖離はGPS跳躍とみなして検索スキップ
     let realVoiceName = "";
     let virtualVoiceName = "";
 
     const statusEl = document.getElementById("status");
+    const pauseBtnEl = document.getElementById("pauseBtn");
     const coordsEl = document.getElementById("coords");
     const stackInfoEl = document.getElementById("stackInfo");
     const placeInfoEl = document.getElementById("placeInfo");
@@ -333,6 +339,7 @@
     const virtualPresetSelectEl = document.getElementById("virtualPresetSelect");
     const virtualCoordsInputEl = document.getElementById("virtualCoordsInput");
     const virtualInfoEl = document.getElementById("virtualInfo");
+    const virtualPlaceInfoEl = document.getElementById("virtualPlaceInfo");
     const realVoiceSelectEl = document.getElementById("realVoiceSelect");
     const virtualVoiceSelectEl = document.getElementById("virtualVoiceSelect");
 
@@ -652,12 +659,17 @@
       return parts.join("");
     }
 
+    function updatePauseButtonLabel() {
+      if (!pauseBtnEl) return;
+      pauseBtnEl.textContent = isPaused ? "再開" : "一時停止";
+    }
+
     async function consumeNextSpeech(epoch = sessionEpoch) {
-      if (isStopped || epoch !== sessionEpoch) return;
+      if (isStopped || isPaused || epoch !== sessionEpoch) return;
       if (isSpeaking || window.speechSynthesis?.speaking) return;
 
       while (speechStack.length > 0) {
-        if (isStopped || epoch !== sessionEpoch) return;
+        if (isStopped || isPaused || epoch !== sessionEpoch) return;
 
         const nextEntry = speechStack.pop();
         updateStackInfo();
@@ -840,6 +852,11 @@
     function speakText(text, title, sourceUrl = "", options = {}) {
       const { autoContinue = true, epoch = sessionEpoch } = options;
       if (isStopped || epoch !== sessionEpoch) return;
+      if (isPaused) {
+        pausedSpeechPayload = { text, title, sourceUrl, options, epoch };
+        return;
+      }
+      pausedSpeechPayload = { text, title, sourceUrl, options, epoch };
 
       if (!("speechSynthesis" in window)) {
         addLog("このブラウザは音声読み上げに未対応です。");
@@ -874,7 +891,8 @@
           currentUtterance = null;
         }
         isSpeaking = false;
-        if (isStopped || epoch !== sessionEpoch) return;
+        pausedSpeechPayload = null;
+        if (isStopped || isPaused || epoch !== sessionEpoch) return;
         if (skipRequested) {
           skipRequested = false;
           return;
@@ -1405,6 +1423,13 @@ out center 25;
     async function runVirtualSearchAndStack(vLat, vLng, epoch = sessionEpoch) {
       if (!virtualEnabled || isStopped || epoch !== sessionEpoch) return;
       if (isVirtualChecking) return;
+      if (virtualAnchorLat !== null && virtualAnchorLng !== null) {
+        const driftMeters = getDistanceMeters(virtualAnchorLat, virtualAnchorLng, vLat, vLng);
+        if (driftMeters > VIRTUAL_MAX_DRIFT_METERS) {
+          addLog(`バーチャル検索スキップ：仮想基準点から約${Math.round(driftMeters / 1000)}km離れています`);
+          return;
+        }
+      }
       isVirtualChecking = true;
 
       try {
@@ -1442,7 +1467,8 @@ out center 25;
           if (spokenKeysInSession.has(key) || announcedTitles.has(item.title)) continue;
           const meta = placeMetaMap.get(String(item.pageid));
           const evalResult = evaluatePlaceRelevance(item, placeName, meta, contextPlaces, vLat, vLng);
-          if (evalResult.action === "drop") continue;
+          if (evalResult.action !== "keep") continue;
+          if (typeof evalResult.distKm === "number" && evalResult.distKm > 25) continue;
           announcedTitles.add(item.title);
           placeEntries.push({
             key,
@@ -1497,6 +1523,18 @@ out center 25;
             });
           }
         } catch (_) {}
+
+        const virtualPlaceShown = Math.min(placeEntries.length, 2);
+        const virtualRoadCount = 0;
+        const virtualRelatedCount = 0;
+        const virtualOsmShown = Math.min(osmEntries.length, 2);
+        const virtualWikiShown = Math.min(wikiFacilityEntries.length, 2);
+        const virtualTriviaCount = 0;
+        const vPlaceText = foundPlaceNames.length > 0 ? foundPlaceNames.join(" → ") : "なし";
+        if (virtualPlaceInfoEl) {
+          virtualPlaceInfoEl.textContent =
+            `地名（広→狭）：${vPlaceText}（${virtualPlaceShown}件） ／ 道：${virtualRoadCount}件 ／ 関連：${virtualRelatedCount}件 ／ OSM：${virtualOsmShown}件 ／ Wiki施設：${virtualWikiShown}件 ／ 雑学:${virtualTriviaCount}件`;
+        }
 
         const virtualBatch = [
           ...placeEntries.slice(0, 2),
@@ -1858,13 +1896,14 @@ out center 25;
           });
         }
 
+        const effectiveTriviaEntries = virtualEnabled ? [] : triviaEntries.slice(0, 4);
         const orderedBatch = [
           ...placeEntries,
           ...roadEntries,
           ...relatedEntries.slice(0, 6),
           ...osmEntries,
           ...wikiFacilityEntries,
-          ...triviaEntries.slice(0, 4)
+          ...effectiveTriviaEntries
         ];
         pushBatchToStackInPopOrder(orderedBatch);
         if (orderedBatch.length > 0) {
@@ -1944,12 +1983,12 @@ out center 25;
           addLog(`標高取得スキップ（${err.message}）`);
         }
 
-        const triviaShown = Math.min(triviaEntries.length, 4);
+        const triviaShown = effectiveTriviaEntries.length;
         const placeText = foundPlaceNames.length > 0 ? foundPlaceNames.join(" → ") : "なし";
         placeInfoEl.textContent =
           `地名（広→狭）：${placeText}（${placeEntries.length}件） ／ 道：${roadEntries.length}件 ／ 関連：${Math.min(relatedEntries.length, 6)}件 ／ OSM：${osmEntries.length}件 ／ Wiki施設：${wikiFacilityEntries.length}件 ／ 雑学:${triviaShown}件`;
         addLog(
-          `再検索完了：地名${placeEntries.length}件・道${roadEntries.length}件・関連${Math.min(relatedEntries.length, 6)}件・OSM${osmEntries.length}件・Wiki施設${wikiFacilityEntries.length}件・雑学${triviaShown}件を反映（曖昧さ回避${droppedDisambigCount}件・道路不一致${droppedRoadNonMatchCount}件除外・道路関連雑学${demotedRoadRelatedCount}件）`
+          `再検索完了：地名${placeEntries.length}件・道${roadEntries.length}件・関連${Math.min(relatedEntries.length, 6)}件・OSM${osmEntries.length}件・Wiki施設${wikiFacilityEntries.length}件・雑学${triviaShown}件を反映（曖昧さ回避${droppedDisambigCount}件・道路不一致${droppedRoadNonMatchCount}件除外・道路関連雑学${demotedRoadRelatedCount}件${virtualEnabled && triviaEntries.length > 0 ? `・仮想ONのため雑学${triviaEntries.length}件スキップ` : ""}）`
         );
 
         if (virtualEnabled && !isStopped && epoch === sessionEpoch) {
@@ -1964,7 +2003,10 @@ out center 25;
               virtualLastSearchLat === null ||
               virtualLastSearchLng === null ||
               getDistanceMeters(virtualLastSearchLat, virtualLastSearchLng, vPos.lat, vPos.lng) >= RE_SEARCH_MOVE_METERS;
-            if (vMoved) {
+            const vDrift = getDistanceMeters(virtualAnchorLat, virtualAnchorLng, vPos.lat, vPos.lng);
+            if (vDrift > VIRTUAL_MAX_DRIFT_METERS) {
+              addLog(`バーチャル移動スキップ：基準点から約${Math.round(vDrift / 1000)}km乖離`);
+            } else if (vMoved) {
               virtualLastSearchLat = vPos.lat;
               virtualLastSearchLng = vPos.lng;
               runVirtualSearchAndStack(vPos.lat, vPos.lng, epoch);
@@ -2084,6 +2126,9 @@ out center 25;
       sessionEpoch += 1;
       const activeEpoch = sessionEpoch;
       isStopped = false;
+      isPaused = false;
+      pausedSpeechPayload = null;
+      updatePauseButtonLabel();
       isChecking = false;
       cancelSpeechSynthesis(false);
 
@@ -2131,9 +2176,61 @@ out center 25;
       requestScreenWakeLock("start");
     });
 
+    pauseBtnEl.addEventListener("click", () => {
+      if (!("speechSynthesis" in window)) {
+        addLog("このブラウザは音声読み上げに未対応です。");
+        return;
+      }
+
+      if (!isPaused) {
+        isPaused = true;
+        updatePauseButtonLabel();
+        try {
+          if (window.speechSynthesis.speaking && typeof window.speechSynthesis.pause === "function") {
+            window.speechSynthesis.pause();
+          }
+        } catch (_) {}
+        if (watchId !== null) {
+          statusEl.textContent = "状態：一時停止中（GPS監視は継続）";
+        }
+        addLog("読み上げを一時停止しました（スタック・履歴・GPSは保持）。");
+      } else {
+        isPaused = false;
+        updatePauseButtonLabel();
+        if (watchId !== null) {
+          statusEl.textContent = "状態：案内中（全機能統合ガイド）";
+        }
+        addLog("読み上げを再開します。");
+
+        let resumedNative = false;
+        try {
+          if (window.speechSynthesis.paused && typeof window.speechSynthesis.resume === "function") {
+            window.speechSynthesis.resume();
+            resumedNative = true;
+          }
+        } catch (_) {}
+
+        setTimeout(() => {
+          if (isStopped || isPaused) return;
+          if (!resumedNative && !window.speechSynthesis.speaking && !isSpeaking) {
+            if (pausedSpeechPayload && pausedSpeechPayload.epoch === sessionEpoch) {
+              const payload = pausedSpeechPayload;
+              pausedSpeechPayload = null;
+              speakText(payload.text, payload.title, payload.sourceUrl, payload.options);
+              return;
+            }
+            consumeNextSpeech(sessionEpoch);
+          }
+        }, 120);
+      }
+    });
+
     document.getElementById("stopBtn").addEventListener("click", () => {
       sessionEpoch += 1;
       isStopped = true;
+      isPaused = false;
+      pausedSpeechPayload = null;
+      updatePauseButtonLabel();
       isChecking = false;
       skipRequested = false;
       speechStack = [];
