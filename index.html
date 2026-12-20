@@ -322,6 +322,7 @@
     let isVirtualChecking = false;
     const VIRTUAL_MAX_DRIFT_METERS = 15000; // 仮想基準点から15km超の乖離はGPS跳躍とみなして検索スキップ
     const VIRTUAL_OSM_MAX_DIST_METERS = 5000; // 仮想OSMスポットの距離上限（5km）
+    const VIRTUAL_WIKI_MAX_ANCHOR_DIST_METERS = 15000; // 仮想Wiki施設の基準点からの上限（15km）
     let realVoiceName = "";
     let virtualVoiceName = "";
 
@@ -1512,15 +1513,32 @@ out center 25;
 
         try {
           const spotItems = await fetchNearbyWikiSpots(vLat, vLng);
+          const anchorLat = virtualAnchorLat ?? vLat;
+          const anchorLng = virtualAnchorLng ?? vLng;
+          const skippedVirtualWiki = [];
+
           const sortedSpots = spotItems
             .map((item) => ({
               ...item,
-              actualDist: getDistanceMeters(vLat, vLng, item.lat, item.lon)
+              actualDist: getDistanceMeters(vLat, vLng, item.lat, item.lon),
+              anchorDist: getDistanceMeters(anchorLat, anchorLng, item.lat, item.lon)
             }))
-            .sort((a, b) => a.actualDist - b.actualDist)
-            .slice(0, 3);
+            .sort((a, b) => a.actualDist - b.actualDist);
 
           for (const spot of sortedSpots) {
+            if (spot.actualDist > SPOT_SEARCH_RADIUS_METERS) {
+              skippedVirtualWiki.push(
+                `${spot.title}（現在地から約${Math.round(spot.actualDist)}m）`
+              );
+              continue;
+            }
+            if (spot.anchorDist > VIRTUAL_WIKI_MAX_ANCHOR_DIST_METERS) {
+              skippedVirtualWiki.push(
+                `${spot.title}（基準から約${(spot.anchorDist / 1000).toFixed(1)}km）`
+              );
+              continue;
+            }
+
             const key = `vwiki-${spot.pageid}`;
             if (spokenKeysInSession.has(key) || announcedTitles.has(spot.title)) continue;
             announcedTitles.add(spot.title);
@@ -1533,6 +1551,10 @@ out center 25;
               kind: "仮想:Wiki施設",
               introPrefix: `もし${virtualLabel}側なら、約${distRounded}メートル先に${spot.title}があります。`
             });
+          }
+
+          if (skippedVirtualWiki.length > 0) {
+            addLog(`仮想Wiki除外（二重距離チェック）：${skippedVirtualWiki.join("、")}`);
           }
         } catch (_) {}
 
