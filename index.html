@@ -1728,25 +1728,72 @@ out center 25;
           }
         }
 
+        const rawPlaceRelatedCandidates = [];
         for (const placeName of foundPlaceNames) {
-
           for (const suffix of PLACE_RELATED_SUFFIXES.slice(0, 2)) {
             const kw = `${placeName} ${suffix}`;
             const relatedResults = await searchWikiByRelatedQuery(kw, 1);
             for (const item of relatedResults) {
-              const key = `wiki-${item.pageid}`;
-              if (spokenKeysInSession.has(key) || announcedTitles.has(item.title)) continue;
-              announcedTitles.add(item.title);
-              relatedEntries.push({
-                key,
-                source: "wiki",
-                pageid: item.pageid,
-                title: item.title,
-                kind: `関連:${kw}`,
-                introPrefix: `${placeName}にまつわる話題として、${item.title}をご紹介します。`
-              });
+              rawPlaceRelatedCandidates.push({ placeName, kw, item });
             }
           }
+        }
+
+        let placeRelatedMetaMap = new Map();
+        if (rawPlaceRelatedCandidates.length > 0) {
+          try {
+            placeRelatedMetaMap = await fetchWikiMetaMap(
+              rawPlaceRelatedCandidates.map((c) => c.item.pageid)
+            );
+          } catch (err) {
+            addLog(`地名関連メタ取得スキップ（${err.message}）`);
+          }
+        }
+
+        let droppedPlaceRelatedCount = 0;
+        let demotedPlaceRelatedCount = 0;
+        for (const { placeName, kw, item } of rawPlaceRelatedCandidates) {
+          const key = `wiki-${item.pageid}`;
+          if (spokenKeysInSession.has(key) || announcedTitles.has(item.title)) continue;
+
+          const meta = placeRelatedMetaMap.get(String(item.pageid));
+          const evalResult = evaluatePlaceRelevance(item, placeName, meta, contextPlaces, lat, lng);
+          if (evalResult.action === "drop") {
+            droppedDisambigCount += 1;
+            droppedPlaceRelatedCount += 1;
+            continue;
+          }
+
+          const titleMatchesContext =
+            item.title.includes(placeName) ||
+            contextPlaces.some((p) => p && item.title.includes(p));
+
+          announcedTitles.add(item.title);
+          if (evalResult.action !== "keep" || !titleMatchesContext) {
+            demotedPlaceRelatedCount += 1;
+            const distNote =
+              typeof evalResult.distKm === "number"
+                ? `約${Math.round(evalResult.distKm)}キロ離れた場所にある`
+                : "関連語にひっかかった";
+            triviaEntries.push({
+              key,
+              source: "wiki",
+              pageid: item.pageid,
+              title: item.title,
+              kind: "雑学:地名関連",
+              introPrefix: `余談ですが、${distNote}話題として${item.title}をご紹介します。`
+            });
+            continue;
+          }
+
+          relatedEntries.push({
+            key,
+            source: "wiki",
+            pageid: item.pageid,
+            title: item.title,
+            kind: `関連:${kw}`,
+            introPrefix: `${placeName}にまつわる話題として、${item.title}をご紹介します。`
+          });
         }
 
         // 2 & 3. 道・通り と OSMスポットを1回のOverpassクエリで取得
@@ -2022,7 +2069,7 @@ out center 25;
         placeInfoEl.textContent =
           `地名（広→狭）：${placeText}（${placeEntries.length}件） ／ 道：${roadEntries.length}件 ／ 関連：${Math.min(relatedEntries.length, 6)}件 ／ OSM：${osmEntries.length}件 ／ Wiki施設：${wikiFacilityEntries.length}件 ／ 雑学:${triviaShown}件`;
         addLog(
-          `再検索完了：地名${placeEntries.length}件・道${roadEntries.length}件・関連${Math.min(relatedEntries.length, 6)}件・OSM${osmEntries.length}件・Wiki施設${wikiFacilityEntries.length}件・雑学${triviaShown}件を反映（曖昧さ回避${droppedDisambigCount}件・道路不一致${droppedRoadNonMatchCount}件除外・道路関連雑学${demotedRoadRelatedCount}件${virtualEnabled && triviaEntries.length > 0 ? `・仮想ONのため雑学${triviaEntries.length}件スキップ` : ""}）`
+          `再検索完了：地名${placeEntries.length}件・道${roadEntries.length}件・関連${Math.min(relatedEntries.length, 6)}件・OSM${osmEntries.length}件・Wiki施設${wikiFacilityEntries.length}件・雑学${triviaShown}件を反映（曖昧さ回避${droppedDisambigCount}件・道路不一致${droppedRoadNonMatchCount}件除外・地名関連雑学${demotedPlaceRelatedCount}件・道路関連雑学${demotedRoadRelatedCount}件${virtualEnabled && triviaEntries.length > 0 ? `・仮想ONのため雑学${triviaEntries.length}件スキップ` : ""}）`
         );
 
         if (virtualEnabled && !isStopped && epoch === sessionEpoch) {
