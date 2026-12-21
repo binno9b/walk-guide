@@ -1,2882 +1,2900 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>街歩き音声ガイド（全機能統合版）</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
-      margin: 0;
-      padding: 20px;
-      line-height: 1.6;
-      background: #f7f8fa;
-      color: #1f2937;
-    }
-    .card {
-      background: #fff;
-      border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 14px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-    }
-    button {
-      font-size: 15px;
-      padding: 11px 16px;
-      margin-right: 8px;
-      margin-bottom: 8px;
-      border: none;
-      border-radius: 10px;
-      background: #2563eb;
-      color: #fff;
-      cursor: pointer;
-    }
-    button.secondary {
-      background: #6b7280;
-    }
-    .log-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-    .log-actions button {
-      font-size: 13px;
-      padding: 7px 12px;
-      margin-right: 6px;
-      margin-bottom: 0;
-    }
-    .control-row {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin: 10px 0 6px;
-      padding: 10px 12px;
-      background: #f3f4f6;
-      border-radius: 10px;
-    }
-    select {
-      font-size: 15px;
-      padding: 6px 10px;
-      border-radius: 8px;
-      border: 1px solid #d1d5db;
-      background: #fff;
-      color: #111827;
-    }
-    .control-item {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-right: 12px;
-    }
-    .spot {
-      font-weight: bold;
-      color: #1d4ed8;
-    }
-    .subinfo {
-      font-size: 13px;
-      color: #4b5563;
-    }
-    .log {
-      font-size: 13px;
-      white-space: pre-wrap;
-      background: #111827;
-      color: #e5e7eb;
-      padding: 12px;
-      border-radius: 10px;
-      max-height: 320px;
-      overflow-y: auto;
-    }
-    .log .log-line {
-      margin-bottom: 4px;
-    }
-    .log a {
-      color: #93c5fd;
-      text-decoration: underline;
-      word-break: break-all;
-    }
-    #routeMap {
-      height: 360px;
-      width: 100%;
-      border-radius: 10px;
-      border: 1px solid #d1d5db;
-      margin-top: 8px;
-      background: #e5e7eb;
-    }
-    .map-toolbar {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-top: 8px;
-      font-size: 13px;
-    }
-  </style>
+ <meta charset="UTF-8" />
+ <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+ <title>街歩き音声ガイド（全機能統合版）</title>
+ <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+ <style>
+ body {
+ font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+ margin: 0;
+ padding: 20px;
+ line-height: 1.6;
+ background: #f7f8fa;
+ color: #1f2937;
+ }
+ .card {
+ background: #fff;
+ border-radius: 12px;
+ padding: 16px;
+ margin-bottom: 14px;
+ box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+ }
+ button {
+ font-size: 15px;
+ padding: 11px 16px;
+ margin-right: 8px;
+ margin-bottom: 8px;
+ border: none;
+ border-radius: 10px;
+ background: #2563eb;
+ color: #fff;
+ cursor: pointer;
+ }
+ button.secondary {
+ background: #6b7280;
+ }
+ .log-header {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ flex-wrap: wrap;
+ gap: 8px;
+ margin-bottom: 8px;
+ }
+ .log-actions button {
+ font-size: 13px;
+ padding: 7px 12px;
+ margin-right: 6px;
+ margin-bottom: 0;
+ }
+ .control-row {
+ display: flex;
+ align-items: center;
+ flex-wrap: wrap;
+ gap: 8px;
+ margin: 10px 0 6px;
+ padding: 10px 12px;
+ background: #f3f4f6;
+ border-radius: 10px;
+ }
+ select {
+ font-size: 15px;
+ padding: 6px 10px;
+ border-radius: 8px;
+ border: 1px solid #d1d5db;
+ background: #fff;
+ color: #111827;
+ }
+ .control-item {
+ display: flex;
+ align-items: center;
+ gap: 6px;
+ margin-right: 12px;
+ }
+ .spot {
+ font-weight: bold;
+ color: #1d4ed8;
+ }
+ .subinfo {
+ font-size: 13px;
+ color: #4b5563;
+ }
+ .log {
+ font-size: 13px;
+ white-space: pre-wrap;
+ background: #111827;
+ color: #e5e7eb;
+ padding: 12px;
+ border-radius: 10px;
+ max-height: 320px;
+ overflow-y: auto;
+ }
+ .log .log-line {
+ margin-bottom: 4px;
+ }
+ .log a {
+ color: #93c5fd;
+ text-decoration: underline;
+ word-break: break-all;
+ }
+ #routeMap {
+ height: 360px;
+ width: 100%;
+ border-radius: 10px;
+ border: 1px solid #d1d5db;
+ margin-top: 8px;
+ background: #e5e7eb;
+ }
+ .map-toolbar {
+ display: flex;
+ align-items: center;
+ flex-wrap: wrap;
+ gap: 10px;
+ margin-top: 8px;
+ font-size: 13px;
+ }
+ </style>
 </head>
 <body>
-  <h2>街歩き音声ガイド（全機能統合版）</h2>
+ <h2>街歩き音声ガイド（全機能統合版）</h2>
 
-  <div class="card">
-    <button id="startBtn" type="button">ガイド開始</button>
-    <button id="pauseBtn" class="secondary" type="button">一時停止</button>
-    <button id="stopBtn" class="secondary" type="button">停止</button>
-    <button id="resetBtn" class="secondary" type="button">スタック・履歴リセット</button>
-    <button id="retryBtn" class="secondary" type="button">再検索</button>
-    <button id="skipBtn" class="secondary" type="button">次へ（スキップ）</button>
+ <div class="card">
+ <button id="startBtn" type="button">ガイド開始</button>
+ <button id="pauseBtn" class="secondary" type="button">一時停止</button>
+ <button id="stopBtn" class="secondary" type="button">停止</button>
+ <button id="resetBtn" class="secondary" type="button">スタック・履歴リセット</button>
+ <button id="retryBtn" class="secondary" type="button">再検索</button>
+ <button id="skipBtn" class="secondary" type="button">次へ（スキップ）</button>
 
-    <div class="control-row">
-      <div class="control-item">
-        <label for="sentenceCountSelect"><strong>読み上げ分量：</strong></label>
-        <select id="sentenceCountSelect">
-          <option value="1">1文（サクッと短め）</option>
-          <option value="2">2文（軽め）</option>
-          <option value="3">3文（標準）</option>
-          <option value="4" selected>4文（ややしっかり）</option>
-          <option value="6">6文（たっぷり）</option>
-          <option value="8">8文（じっくり）</option>
-          <option value="intro_all">概要全文</option>
-          <option value="with_body">概要全文＋続き</option>
-        </select>
-      </div>
-      <div class="control-item">
-        <label for="rateSelect"><strong>読み上げ速度：</strong></label>
-        <select id="rateSelect">
-          <option value="0.85">0.85x（ゆっくり）</option>
-          <option value="0.95">0.95x（ややゆっくり）</option>
-          <option value="1.05" selected>1.05x（標準）</option>
-          <option value="1.15">1.15x（やや速め）</option>
-          <option value="1.25">1.25x（速め）</option>
-        </select>
-      </div>
-      <div class="control-item">
-        <label for="distanceIntervalSelect"><strong>距離アナウンス：</strong></label>
-        <select id="distanceIntervalSelect">
-          <option value="0">オフ</option>
-          <option value="250">250mごと</option>
-          <option value="500" selected>500mごと</option>
-          <option value="1000">1kmごと</option>
-          <option value="1500">1.5kmごと</option>
-          <option value="2000">2kmごと</option>
-        </select>
-      </div>
-      <div class="control-item">
-        <label for="spotRadiusSelect"><strong>周辺検索半径：</strong></label>
-        <select id="spotRadiusSelect">
-          <option value="300">300m</option>
-          <option value="500" selected>500m</option>
-          <option value="800">800m</option>
-          <option value="1000">1km</option>
-          <option value="1500">1.5km</option>
-        </select>
-      </div>
-      <div class="control-item">
-        <label for="reSearchMoveSelect"><strong>再検索距離：</strong></label>
-        <select id="reSearchMoveSelect">
-          <option value="100">100m</option>
-          <option value="150" selected>150m</option>
-          <option value="250">250m</option>
-          <option value="400">400m</option>
-          <option value="600">600m</option>
-        </select>
-      </div>
-    </div>
+ <div class="control-row">
+ <div class="control-item">
+ <label for="sentenceCountSelect"><strong>読み上げ分量：</strong></label>
+ <select id="sentenceCountSelect">
+ <option value="1">1文（サクッと短め）</option>
+ <option value="2">2文（軽め）</option>
+ <option value="3">3文（標準）</option>
+ <option value="4" selected>4文（ややしっかり）</option>
+ <option value="6">6文（たっぷり）</option>
+ <option value="8">8文（じっくり）</option>
+ <option value="intro_all">概要全文</option>
+ <option value="with_body">概要全文＋続き</option>
+ </select>
+ </div>
+ <div class="control-item">
+ <label for="rateSelect"><strong>読み上げ速度：</strong></label>
+ <select id="rateSelect">
+ <option value="0.85">0.85x（ゆっくり）</option>
+ <option value="0.95">0.95x（ややゆっくり）</option>
+ <option value="1.05" selected>1.05x（標準）</option>
+ <option value="1.15">1.15x（やや速め）</option>
+ <option value="1.25">1.25x（速め）</option>
+ </select>
+ </div>
+ <div class="control-item">
+ <label for="distanceIntervalSelect"><strong>距離アナウンス：</strong></label>
+ <select id="distanceIntervalSelect">
+ <option value="0">オフ</option>
+ <option value="250">250mごと</option>
+ <option value="500" selected>500mごと</option>
+ <option value="1000">1kmごと</option>
+ <option value="1500">1.5kmごと</option>
+ <option value="2000">2kmごと</option>
+ </select>
+ </div>
+ <div class="control-item">
+ <label for="spotRadiusSelect"><strong>周辺検索半径：</strong></label>
+ <select id="spotRadiusSelect">
+ <option value="300">300m</option>
+ <option value="500" selected>500m</option>
+ <option value="800">800m</option>
+ <option value="1000">1km</option>
+ <option value="1500">1.5km</option>
+ </select>
+ </div>
+ <div class="control-item">
+ <label for="reSearchMoveSelect"><strong>再検索距離：</strong></label>
+ <select id="reSearchMoveSelect">
+ <option value="100">100m</option>
+ <option value="150" selected>150m</option>
+ <option value="250">250m</option>
+ <option value="400">400m</option>
+ <option value="600">600m</option>
+ </select>
+ </div>
+ </div>
 
-    <p id="status">状態：待機中</p>
-    <p id="coords">現在地：未取得</p>
-    <p id="stackInfo" class="spot">待機スタック：0件</p>
-    <p id="placeInfo" class="subinfo">最新の検索：未実行</p>
-  </div>
+ <p id="status">状態：待機中</p>
+ <p id="coords">現在地：未取得</p>
+ <p id="stackInfo" class="spot">待機スタック：0件</p>
+ <p id="placeInfo" class="subinfo">最新の検索：未実行</p>
+ </div>
 
-  <div class="card">
-    <strong>バーチャル散歩（別地点シミュレーション）</strong>
-    <div class="control-row">
-      <div class="control-item">
-        <label for="virtualEnabledCheckbox">
-          <input id="virtualEnabledCheckbox" type="checkbox" checked />
-          <strong>有効化</strong>
-        </label>
-      </div>
-      <div class="control-item">
-        <label for="virtualPresetSelect"><strong>プリセット：</strong></label>
-        <select id="virtualPresetSelect">
-          <option value="kyoto" selected>京都駅</option>
+ <div class="card">
+ <strong>バーチャル散歩（別地点シミュレーション）</strong>
+ <div class="control-row">
+ <div class="control-item">
+ <label for="virtualEnabledCheckbox">
+ <input id="virtualEnabledCheckbox" type="checkbox" checked />
+ <strong>有効化</strong>
+ </label>
+ </div>
+ <div class="control-item">
+ <label for="virtualPresetSelect"><strong>プリセット：</strong></label>
+ <select id="virtualPresetSelect">
+ <option value="kyoto" selected>京都駅</option>
           <option value="osaka">大阪駅</option>
-          <option value="shinjuku">新宿駅</option>
           <option value="hakata">博多駅</option>
           <option value="sapporo">札幌駅</option>
+          <option value="sendai">仙台駅</option>
+          <option value="shinjuku">新宿駅</option>
+          <option value="ikebukuro">池袋駅</option>
+          <option value="ginza">銀座駅</option>
+          <option value="asakusa">浅草駅</option>
           <option value="custom">自由入力</option>
-        </select>
-      </div>
-      <div class="control-item">
-        <label for="virtualCoordsInput"><strong>緯度,経度：</strong></label>
-        <input id="virtualCoordsInput" type="text" value="34.98583578771753, 135.75788693190617"
-          style="width: 250px; font-size: 14px; padding: 6px 8px; border-radius: 8px; border: 1px solid #d1d5db;" />
-      </div>
-      <button id="setVirtualAnchorBtn" class="secondary" type="button" style="margin-bottom:0; font-size:13px; padding:8px 12px;">仮想開始地点を登録</button>
-      <button id="virtualSearchNowBtn" class="secondary" type="button" style="margin-bottom:0; font-size:13px; padding:8px 12px;">仮想地点で検索</button>
-    </div>
-    <div class="control-row">
-      <div class="control-item">
-        <label for="realVoiceSelect"><strong>実ルート音声：</strong></label>
-        <select id="realVoiceSelect">
-          <option value="" selected>自動（女性寄り優先）</option>
-        </select>
-      </div>
-      <div class="control-item">
-        <label for="virtualVoiceSelect"><strong>仮想ルート音声：</strong></label>
-        <select id="virtualVoiceSelect">
-          <option value="" selected>自動（男性寄り優先）</option>
-        </select>
-      </div>
-      <button id="testVoicesBtn" class="secondary" type="button" style="margin-bottom:0; font-size:13px; padding:8px 12px;">声色テスト</button>
-    </div>
-    <p id="virtualInfo" class="subinfo">仮想現在地：未登録（実移動に合わせて同距離・同方向へ平行移動）</p>
-    <p id="virtualPlaceInfo" class="subinfo">仮想の検索：未実行</p>
-  </div>
+ </select>
+ </div>
+ <div class="control-item">
+ <label for="virtualCoordsInput"><strong>緯度,経度：</strong></label>
+ <input id="virtualCoordsInput" type="text" value="34.98583578771753, 135.75788693190617"
+ style="width: 250px; font-size: 14px; padding: 6px 8px; border-radius: 8px; border: 1px solid #d1d5db;" />
+ </div>
+ <button id="setVirtualAnchorBtn" class="secondary" type="button" style="margin-bottom:0; font-size:13px; padding:8px 12px;">仮想開始地点を登録</button>
+ <button id="virtualSearchNowBtn" class="secondary" type="button" style="margin-bottom:0; font-size:13px; padding:8px 12px;">仮想地点で検索</button>
+ </div>
+ <div class="control-row">
+ <div class="control-item">
+ <label for="realVoiceSelect"><strong>実ルート音声：</strong></label>
+ <select id="realVoiceSelect">
+ <option value="" selected>自動（女性寄り優先）</option>
+ </select>
+ </div>
+ <div class="control-item">
+ <label for="virtualVoiceSelect"><strong>仮想ルート音声：</strong></label>
+ <select id="virtualVoiceSelect">
+ <option value="" selected>自動（男性寄り優先）</option>
+ </select>
+ </div>
+ <button id="testVoicesBtn" class="secondary" type="button" style="margin-bottom:0; font-size:13px; padding:8px 12px;">声色テスト</button>
+ </div>
+ <p id="virtualInfo" class="subinfo">仮想現在地：未登録（実移動に合わせて同距離・同方向へ平行移動）</p>
+ <p id="virtualPlaceInfo" class="subinfo">仮想の検索：未実行</p>
+ </div>
 
-  <div class="card">
-    <div class="log-header">
-      <strong>ルートマップ（レイヤー切替）</strong>
-      <div class="log-actions">
-        <button id="mapLayerRealBtn" class="secondary" type="button">現実ルート</button>
-        <button id="mapLayerVirtualBtn" class="secondary" type="button">仮想ルート</button>
-        <button id="mapLayerBothBtn" type="button">両方表示</button>
-        <button id="mapFitBtn" class="secondary" type="button">全体表示</button>
-      </div>
-    </div>
-    <div class="map-toolbar">
-      <label for="mapTileSelect"><strong>地図タイル：</strong></label>
-      <select id="mapTileSelect">
-        <option value="gsi_pale">地理院 淡色地図</option>
-        <option value="gsi_std">地理院 標準地図</option>
-        <option value="osm" selected>OpenStreetMap</option>
-      </select>
-      <label><input id="mapFollowCheckbox" type="checkbox" checked /> 現在地に追従</label>
-      <span id="mapSummary" class="subinfo">現実：0点（0m）／ 仮想：0点（0m）</span>
-    </div>
-    <div id="routeMap"></div>
-  </div>
+ <div class="card">
+ <div class="log-header">
+ <strong>ルートマップ（レイヤー切替）</strong>
+ <div class="log-actions">
+ <button id="mapLayerRealBtn" class="secondary" type="button">現実ルート</button>
+ <button id="mapLayerVirtualBtn" class="secondary" type="button">仮想ルート</button>
+ <button id="mapLayerBothBtn" type="button">両方表示</button>
+ <button id="mapFitBtn" class="secondary" type="button">全体表示</button>
+ </div>
+ </div>
+ <div class="map-toolbar">
+ <label for="mapTileSelect"><strong>地図タイル：</strong></label>
+ <select id="mapTileSelect">
+ <option value="gsi_pale">地理院 淡色地図</option>
+ <option value="gsi_std">地理院 標準地図</option>
+ <option value="osm" selected>OpenStreetMap</option>
+ </select>
+ <label><input id="mapFollowCheckbox" type="checkbox" checked /> 現在地に追従</label>
+ <span id="mapSummary" class="subinfo">現実：0点（0m）／ 仮想：0点（0m）</span>
+ </div>
+ <div id="routeMap"></div>
+ </div>
 
-  <div class="card">
-    <div class="log-header">
-      <strong>最近の案内・ログ</strong>
-      <div class="log-actions">
-        <button id="downloadMdBtn" class="secondary" type="button">MD保存</button>
-        <button id="copyLogBtn" class="secondary" type="button">ログコピー</button>
-      </div>
-    </div>
-    <div id="log" class="log"></div>
-  </div>
+ <div class="card">
+ <div class="log-header">
+ <strong>最近の案内・ログ</strong>
+ <div class="log-actions">
+ <button id="downloadMdBtn" class="secondary" type="button">MD保存</button>
+ <button id="copyLogBtn" class="secondary" type="button">ログコピー</button>
+ </div>
+ </div>
+ <div id="log" class="log"></div>
+ </div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script>
-    const ROAD_SEARCH_RADIUS_METERS = 250; // 近くの道・大通りを探す半径（m）
-    const OSM_SEARCH_RADIUS_METERS = 220;  // OSM（公園・神社・寺院・史跡）の半径（m・軽量化）
-    let SPOT_SEARCH_RADIUS_METERS = 500; // Wikipedia周辺施設検索の半径（m）
-    let RE_SEARCH_MOVE_METERS = 150;     // 前回検索からこの距離動いたら再検索
+ <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+ <script>
+ const ROAD_SEARCH_RADIUS_METERS = 250; // 近くの道・大通りを探す半径（m）
+ const OSM_SEARCH_RADIUS_METERS = 220; // OSM（公園・神社・寺院・史跡）の半径（m・軽量化）
+ let SPOT_SEARCH_RADIUS_METERS = 500; // Wikipedia周辺施設検索の半径（m）
+ let RE_SEARCH_MOVE_METERS = 150; // 前回検索からこの距離動いたら再検索
 
-    const SPEECH_MAX_CHARS_NORMAL = 600;
-    const SPEECH_MAX_CHARS_INTRO_ALL = 1200;
-    const SPEECH_MAX_CHARS_WITH_BODY = 3200;
+ const SPEECH_MAX_CHARS_NORMAL = 600;
+ const SPEECH_MAX_CHARS_INTRO_ALL = 1200;
+ const SPEECH_MAX_CHARS_WITH_BODY = 3200;
 
-    // 地名・通り名から広げる関連キーワードの接尾辞
-    const PLACE_RELATED_SUFFIXES = ["歴史", "宿場", "川", "周辺"];
-    const ROAD_RELATED_SUFFIXES = ["街道", "歴史", "沿い"];
+ // 地名・通り名から広げる関連キーワードの接尾辞
+ const PLACE_RELATED_SUFFIXES = ["歴史", "宿場", "川", "周辺"];
+ const ROAD_RELATED_SUFFIXES = ["街道", "歴史", "沿い"];
 
-    const OVERPASS_ENDPOINTS = [
-      "https://overpass-api.de/api/interpreter",
-      "https://overpass.kumi.systems/api/interpreter",
-      "https://overpass.private.coffee/api/interpreter",
-      "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
-    ];
+ const OVERPASS_ENDPOINTS = [
+ "https://overpass-api.de/api/interpreter",
+ "https://overpass.kumi.systems/api/interpreter",
+ "https://overpass.private.coffee/api/interpreter",
+ "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
+ ];
 
-    const OSM_CACHE_TTL_MS = 5 * 60 * 1000; // 5分キャッシュ
-    const OSM_CACHE_GRID_DEG = 0.0015;     // 約150mグリッド
-    const osmCache = new Map();              // key: gridKey, value: { fetchedAt, data }
-    const OVERPASS_COOLDOWN_MS = 60 * 1000; // 全ミラー失敗時のクールダウン（60秒）
-    let overpassCooldownUntil = 0;
+ const OSM_CACHE_TTL_MS = 5 * 60 * 1000; // 5分キャッシュ
+ const OSM_CACHE_GRID_DEG = 0.0015; // 約150mグリッド
+ const osmCache = new Map(); // key: gridKey, value: { fetchedAt, data }
+ const OVERPASS_COOLDOWN_MS = 60 * 1000; // 全ミラー失敗時のクールダウン（60秒）
+ let overpassCooldownUntil = 0;
 
-    // 1回の「ガイド開始」中に案内したキー（"wiki-<pageid>" や "osm-<type>-<id>"）を保持
-    const spokenKeysInSession = new Set();
+ // 1回の「ガイド開始」中に案内したキー（"wiki-<pageid>" や "osm-<type>-<id>"）を保持
+ const spokenKeysInSession = new Set();
 
-    // 新着優先スタック（末尾にpushし、pop() で末尾から取り出す）
-    let speechStack = [];
+ // 新着優先スタック（末尾にpushし、pop() で末尾から取り出す）
+ let speechStack = [];
 
-    let watchId = null;
-    let isSpeaking = false;
-    let isChecking = false;
-    let isStopped = true;
-    let isPaused = false;
-    let pausedSpeechPayload = null; // { text, title, sourceUrl, options, epoch }
-    let sessionEpoch = 0;
-    let currentUtterance = null;
-    let skipRequested = false;
-    let hasAnnouncedSearchingInBatch = false;
+ let watchId = null;
+ let isSpeaking = false;
+ let isChecking = false;
+ let isStopped = true;
+ let isPaused = false;
+ let pausedSpeechPayload = null; // { text, title, sourceUrl, options, epoch }
+ let sessionEpoch = 0;
+ let currentUtterance = null;
+ let skipRequested = false;
+ let hasAnnouncedSearchingInBatch = false;
 
-    let lastSearchLat = null;
-    let lastSearchLng = null;
-    let lastKnownLat = null;
-    let lastKnownLng = null;
-    let lastAnnouncedArea = null;
-    let lastAnnouncedCityWard = null;
-    const weatherCache = new Map(); // key: cityWard, value: { fetchedAt, summaryText }
-    const WEATHER_CACHE_TTL_MS = 2 * 60 * 60 * 1000; // 2時間キャッシュ
+ let lastSearchLat = null;
+ let lastSearchLng = null;
+ let lastKnownLat = null;
+ let lastKnownLng = null;
+ let lastAnnouncedArea = null;
+ let lastAnnouncedCityWard = null;
+ const weatherCache = new Map(); // key: cityWard, value: { fetchedAt, summaryText }
+ const WEATHER_CACHE_TTL_MS = 2 * 60 * 60 * 1000; // 2時間キャッシュ
 
-    let lastElevationMeters = null;
-    let lastElevationLat = null;
-    let lastElevationLng = null;
-    const ELEVATION_ANNOUNCE_DELTA_METERS = 6; // 前回から6m以上高低差が出たら案内
+ let lastElevationMeters = null;
+ let lastElevationLat = null;
+ let lastElevationLng = null;
+ const ELEVATION_ANNOUNCE_DELTA_METERS = 6; // 前回から6m以上高低差が出たら案内
 
-    let totalWalkedMeters = 0;
-    let nextDistanceMilestoneMeters = 500;
-    let lastDistanceAnchorLat = null;
-    let lastDistanceAnchorLng = null;
+ let totalWalkedMeters = 0;
+ let nextDistanceMilestoneMeters = 500;
+ let lastDistanceAnchorLat = null;
+ let lastDistanceAnchorLng = null;
 
-    let wakeLockSentinel = null;
-    let wakeLockWanted = false;
+ let wakeLockSentinel = null;
+ let wakeLockWanted = false;
 
-    const VIRTUAL_PRESETS = {
+ const VIRTUAL_PRESETS = {
       kyoto: { label: "京都駅", lat: 34.98583578771753, lng: 135.75788693190617 },
       osaka: { label: "大阪駅", lat: 34.70244161214267, lng: 135.49601516912378 },
-      shinjuku: { label: "新宿駅", lat: 35.68971429237509, lng: 139.7008974457283 },
       hakata: { label: "博多駅", lat: 33.58970066131783, lng: 130.42016949691646 },
-      sapporo: { label: "札幌駅", lat: 43.06887781763565, lng: 141.35105578517673 }
-    };
-
-    let virtualEnabled = true;
-    let virtualLabel = "京都駅";
-    let virtualAnchorLat = VIRTUAL_PRESETS.kyoto.lat;
-    let virtualAnchorLng = VIRTUAL_PRESETS.kyoto.lng;
-    let realAnchorLat = null;
-    let realAnchorLng = null;
-    let virtualLastSearchLat = null;
-    let virtualLastSearchLng = null;
-    let virtualLastAnnouncedArea = null;
-    let virtualLastAnnouncedCityWard = null;
-    let virtualLastElevationMeters = null;
-    let virtualLastElevationLat = null;
-    let virtualLastElevationLng = null;
-    let isVirtualChecking = false;
-    const VIRTUAL_MAX_DRIFT_METERS = 15000; // 仮想基準点から15km超の乖離はGPS跳躍とみなして検索スキップ
-    const VIRTUAL_OSM_MAX_DIST_METERS = 5000; // 仮想OSMスポットの距離上限（5km）
-    const VIRTUAL_WIKI_MAX_ANCHOR_DIST_METERS = 15000; // 仮想Wiki施設の基準点からの上限（15km）
-    let realVoiceName = "";
-    let virtualVoiceName = "";
-
-    const statusEl = document.getElementById("status");
-    const pauseBtnEl = document.getElementById("pauseBtn");
-    const coordsEl = document.getElementById("coords");
-    const stackInfoEl = document.getElementById("stackInfo");
-    const placeInfoEl = document.getElementById("placeInfo");
-    const sentenceCountSelectEl = document.getElementById("sentenceCountSelect");
-    const rateSelectEl = document.getElementById("rateSelect");
-    const distanceIntervalSelectEl = document.getElementById("distanceIntervalSelect");
-    const spotRadiusSelectEl = document.getElementById("spotRadiusSelect");
-    const reSearchMoveSelectEl = document.getElementById("reSearchMoveSelect");
-    const logEl = document.getElementById("log");
-    const virtualEnabledCheckboxEl = document.getElementById("virtualEnabledCheckbox");
-    const virtualPresetSelectEl = document.getElementById("virtualPresetSelect");
-    const virtualCoordsInputEl = document.getElementById("virtualCoordsInput");
-    const virtualInfoEl = document.getElementById("virtualInfo");
-    const virtualPlaceInfoEl = document.getElementById("virtualPlaceInfo");
-    const realVoiceSelectEl = document.getElementById("realVoiceSelect");
-    const virtualVoiceSelectEl = document.getElementById("virtualVoiceSelect");
-
-    function appendLogRow(buildContent) {
-      const time = new Date().toLocaleTimeString("ja-JP");
-      const line = document.createElement("div");
-      line.className = "log-line";
-
-      const timeSpan = document.createElement("span");
-      timeSpan.textContent = `[${time}] `;
-      line.appendChild(timeSpan);
-
-      buildContent(line);
-      logEl.prepend(line);
-    }
-
-    function addLog(message) {
-      appendLogRow((line) => {
-        const msgSpan = document.createElement("span");
-        msgSpan.textContent = message;
-        line.appendChild(msgSpan);
-      });
-    }
-
-    function addLogLink(message, url, label = url) {
-      appendLogRow((line) => {
-        const msgSpan = document.createElement("span");
-        msgSpan.textContent = `${message} `;
-        line.appendChild(msgSpan);
-
-        if (url) {
-          const link = document.createElement("a");
-          link.href = url;
-          link.target = "_blank";
-          link.rel = "noopener noreferrer";
-          link.textContent = label;
-          line.appendChild(link);
-        }
-      });
-    }
-
-    function buildLogMarkdown() {
-      const lines = [...logEl.querySelectorAll(".log-line")].reverse();
-      const dateStr = new Date().toLocaleDateString("ja-JP");
-      const mdLines = [`# 街歩きガイド ログ（${dateStr}）`, ""];
-
-      for (const line of lines) {
-        const clone = line.cloneNode(true);
-        clone.querySelectorAll("a").forEach((a) => {
-          const href = a.getAttribute("href") || "";
-          const label = (a.textContent || href).trim();
-          const mdLink = href ? `[${label}](${href})` : label;
-          a.replaceWith(document.createTextNode(mdLink));
-        });
-        const text = (clone.textContent || "").replace(/\s+/g, " ").trim();
-        if (text) {
-          mdLines.push(`- ${text}`);
-        }
-      }
-
-      return mdLines.join("\n");
-    }
-
-    function formatFileStamp() {
-      const now = new Date();
-      const pad = (n) => String(n).padStart(2, "0");
-      return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
-    }
-
-    function buildWikipediaUrl(pageid) {
-      return `https://ja.wikipedia.org/?curid=${encodeURIComponent(String(pageid))}`;
-    }
-
-    function getSpeechMode() {
-      const val = sentenceCountSelectEl.value;
-      if (val === "intro_all" || val === "with_body") return val;
-      const num = Number(val);
-      return {
-        mode: "sentences",
-        maxSentences: Number.isFinite(num) && num >= 1 ? num : 4
-      };
-    }
-
-    function getSelectedSentenceLabel() {
-      const modeInfo = getSpeechMode();
-      if (modeInfo === "intro_all") return "概要全文";
-      if (modeInfo === "with_body") return "概要全文＋続き";
-      return `${modeInfo.maxSentences}文`;
-    }
-
-    function getSelectedSpeechRate() {
-      const val = Number(rateSelectEl.value);
-      return Number.isFinite(val) && val >= 0.5 && val <= 2.0 ? val : 1.05;
-    }
-
-    function getDistanceIntervalMeters() {
-      const val = Number(distanceIntervalSelectEl.value);
-      return Number.isFinite(val) && val > 0 ? val : 0;
-    }
-
-    function formatDistanceLabel(meters) {
-      if (meters >= 1000) {
-        const km = meters / 1000;
-        return `${Number.isInteger(km) ? km : km.toFixed(1)}キロメートル`;
-      }
-      return `${Math.round(meters)}メートル`;
-    }
-
-    function createDistanceEntry(milestoneMeters) {
-      const label = formatDistanceLabel(milestoneMeters);
-      return {
-        key: `dist-${milestoneMeters}-${Date.now()}`,
-        source: "area",
-        title: `移動距離（${label}）`,
-        kind: "距離",
-        directSpeechText: `ここまで約${label}歩きました。`
-      };
-    }
-
-    function updateStackInfo() {
-      const nextItem = speechStack[speechStack.length - 1];
-      const nextLabel = nextItem ? `（次[${nextItem.kind}]：${nextItem.title}）` : "";
-      stackInfoEl.textContent = `待機スタック：${speechStack.length}件${nextLabel}`;
-    }
-
-    function getDistanceMeters(lat1, lon1, lat2, lon2) {
-      const R = 6371000;
-      const toRad = (deg) => (deg * Math.PI) / 180;
-      const dLat = toRad(lat2 - lat1);
-      const dLon = toRad(lon2 - lon1);
-      const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(toRad(lat1)) *
-          Math.cos(toRad(lat2)) *
-          Math.sin(dLon / 2) *
-          Math.sin(dLon / 2);
-      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      return R * c;
-    }
-
-    function splitSentencesJa(rawText) {
-      if (!rawText) return [];
-      const cleaned = rawText.replace(/\s+/g, " ").trim();
-      const rawParts = cleaned.match(/[^。．！？]+[。．！？]?/g) || [];
-      return rawParts
-        .map((s) => s.trim())
-        .filter((s) => s.length > 0 && !/^[。．！？]+$/.test(s));
-    }
-
-    function clampByChars(text, maxChars) {
-      if (!text || text.length <= maxChars) return text;
-      return text.slice(0, maxChars).replace(/[、，。．！？\s]+$/, "") + "…";
-    }
-
-    function formatSpeechText(rawText, maxSentences, maxChars = SPEECH_MAX_CHARS_NORMAL) {
-      const sentences = splitSentencesJa(rawText);
-      const summary = sentences.slice(0, maxSentences).join("");
-      return clampByChars(summary, maxChars);
-    }
-
-    // ひらがな・カタカナ・長音・中黒・空白のみの括弧を除去（読み上げ用）
-    function stripReadingParenthesesForSpeech(text) {
-      if (!text) return "";
-
-      const readingOnlyPattern =
-        /[（(]\s*(?:[ぁ-ゖァ-ンー・･・\s・ ]+)\s*[）)]/g;
-
-      let result = text;
-      let prev = "";
-      while (result !== prev) {
-        prev = result;
-        result = result.replace(readingOnlyPattern, "");
-      }
-
-      return result
-        .replace(/\s{2,}/g, " ")
-        .replace(/\s+([。．、，！？])/g, "$1")
-        .trim();
-    }
-
-    // 受け取った配列の「先頭要素」が最初に pop() されるよう、逆順でスタック末尾へ積む
-    function pushBatchToStackInPopOrder(orderedEntries) {
-      const reversed = [...orderedEntries].reverse();
-      for (const entry of reversed) {
-        if (spokenKeysInSession.has(entry.key)) continue;
-        speechStack = speechStack.filter((item) => item.key !== entry.key);
-        speechStack.push(entry);
-      }
-      updateStackInfo();
-    }
-
-    // 逆ジオコーディング候補（広→狭）から、切り替わり判定に使う代表エリア名を選ぶ
-    function pickCurrentAreaLabel(placeCandidates = []) {
-      if (!Array.isArray(placeCandidates) || placeCandidates.length === 0) return "";
-      return placeCandidates[placeCandidates.length - 1].trim();
-    }
-
-    // 括弧内の地名リストから重複・包含要素を除去する（基本パターン）
-    function deduplicateAreaParts(parts, leadArea = "") {
-      const cleaned = (parts || [])
-        .map((s) => (s || "").trim())
-        .filter(Boolean);
-
-      const leadNorm = leadArea.replace(/(に入りました|付近|周辺).*$/, "").trim();
-
-      const unique = [];
-      for (const item of cleaned) {
-        if (!unique.includes(item)) unique.push(item);
-      }
-
-      return unique.filter((item, idx) => {
-        if (/(市|区|郡|町村)$/.test(item)) return true;
-
-        if (leadNorm && (item === leadNorm || leadNorm.includes(item))) {
-          if (!/[0-9０-９一二三四五六七八九十]+丁目/.test(item)) return false;
-        }
-
-        const isSubsumedByOther = unique.some((other, otherIdx) => {
-          if (idx === otherIdx) return false;
-          return other.length > item.length && other.startsWith(item);
-        });
-        if (isSubsumedByOther) return false;
-
-        return true;
-      });
-    }
-
-    // 住所変化時にスタック最上位へ割り込ませるエントリを作成
-    function createAreaEntry(areaName, placeCandidates = []) {
-      const dedupedParts = deduplicateAreaParts(placeCandidates, areaName);
-      const hierarchyText =
-        dedupedParts.length > 0 ? `（${dedupedParts.join("・")}）` : "";
-      return {
-        key: `area-${areaName}`,
-        source: "area",
-        title: `${areaName}に入りました`,
-        kind: "エリア",
-        directSpeechText: `${areaName}に入りました${hierarchyText}。`
-      };
-    }
-
-    function weatherCodeToJa(code) {
-      if (code === 0) return "快晴";
-      if (code === 1 || code === 2) return "晴れ";
-      if (code === 3) return "曇り";
-      if (code === 45 || code === 48) return "霧";
-      if (code >= 51 && code <= 57) return "霧雨";
-      if (code >= 61 && code <= 67) return "雨";
-      if (code >= 71 && code <= 77) return "雪";
-      if (code >= 80 && code <= 82) return "にわか雨";
-      if (code >= 85 && code <= 86) return "にわか雪";
-      if (code >= 95) return "雷雨";
-      return "変わりやすい天気";
-    }
-
-    async function fetchWeatherSummary(cityWard, lat, lng) {
-      const cached = weatherCache.get(cityWard);
-      if (cached && Date.now() - cached.fetchedAt < WEATHER_CACHE_TTL_MS) {
-        return { text: cached.summaryText, fromCache: true };
-      }
-
-      const params = new URLSearchParams({
-        latitude: String(lat),
-        longitude: String(lng),
-        current: "temperature_2m,weather_code",
-        daily: "weather_code,temperature_2m_max,precipitation_probability_max",
-        timezone: "Asia/Tokyo",
-        forecast_days: "1"
-      });
-
-      const url = `https://api.open-meteo.com/v1/forecast?${params.toString()}`;
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 7000);
-      const res = await fetch(url, { signal: controller.signal });
-      clearTimeout(timer);
-      if (!res.ok) throw new Error(`天気API HTTP ${res.status}`);
-
-      const data = await res.json();
-      const curTemp = data?.current?.temperature_2m;
-      const curCode = data?.current?.weather_code;
-      const maxTemp = data?.daily?.temperature_2m_max?.[0];
-      const precipProb = data?.daily?.precipitation_probability_max?.[0];
-
-      const parts = [];
-      if (typeof curCode === "number") {
-        parts.push(`現在の天気は${weatherCodeToJa(curCode)}`);
-      }
-      if (typeof curTemp === "number") {
-        parts.push(`気温は${Math.round(curTemp)}度`);
-      }
-      if (typeof maxTemp === "number") {
-        parts.push(`最高気温は${Math.round(maxTemp)}度の予報`);
-      }
-      if (typeof precipProb === "number") {
-        parts.push(`降水確率は${Math.round(precipProb)}パーセント`);
-      }
-
-      const summaryText = parts.length > 0 ? `今日の${parts.join("、")}です。` : "";
-      if (summaryText) {
-        weatherCache.set(cityWard, { fetchedAt: Date.now(), summaryText });
-      }
-      return { text: summaryText, fromCache: false };
-    }
-
-    async function fetchGsiElevation(lat, lng) {
-      const params = new URLSearchParams({
-        lon: String(lng),
-        lat: String(lat),
-        output: "json"
-      });
-      const url = `https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php?${params.toString()}`;
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 6000);
-      const res = await fetch(url, { signal: controller.signal });
-      clearTimeout(timer);
-      if (!res.ok) throw new Error(`標高API HTTP ${res.status}`);
-      const data = await res.json();
-      const elev = Number(data?.elevation);
-      return Number.isFinite(elev) ? elev : null;
-    }
-
-    function createElevationEntry(deltaMeters, currentElevMeters) {
-      const absDelta = Math.round(Math.abs(deltaMeters));
-      const direction = deltaMeters > 0 ? "上り" : "下り";
-      const phrase =
-        deltaMeters > 0
-          ? `ここから少し上り坂です。標高が約${absDelta}メートル上がりました（現在約${Math.round(currentElevMeters)}メートル）。`
-          : `ここから少し下り坂です。標高が約${absDelta}メートル下がりました（現在約${Math.round(currentElevMeters)}メートル）。`;
-
-      return {
-        key: `elev-${direction}-${Math.round(currentElevMeters)}`,
-        source: "area",
-        title: `地形案内（${direction}${absDelta}m）`,
-        kind: "標高",
-        directSpeechText: phrase
-      };
-    }
-
-    // OSMスポットの読み上げ文を構築（列挙のみ）
-    function buildOsmSpeechText(spot, sentenceCount, role = "real") {
-      const distMeters = Math.max(1, Math.round(spot.dist));
-      const lead = role === "virtual" ? "仮想ルートでは、" : "";
-      const parts = [
-        `${lead}近くに${spot.categoryLabel}の${spot.title}があります。約${distMeters}メートル先です。`
-      ];
-      if (spot.note && sentenceCount >= 2) {
-        parts.push(spot.note);
-      }
-      return parts.join("");
-    }
-
-    function updatePauseButtonLabel() {
-      if (!pauseBtnEl) return;
-      pauseBtnEl.textContent = isPaused ? "再開" : "一時停止";
-    }
-
-    async function consumeNextSpeech(epoch = sessionEpoch) {
-      if (isStopped || isPaused || epoch !== sessionEpoch) return;
-      if (isSpeaking || window.speechSynthesis?.speaking) return;
-
-      while (speechStack.length > 0) {
-        if (isStopped || isPaused || epoch !== sessionEpoch) return;
-
-        const nextEntry = speechStack.pop();
-        updateStackInfo();
-
-        if (!nextEntry) continue;
-
-        const entryRole = nextEntry.role || (String(nextEntry.key || "").startsWith("v") ? "virtual" : "real");
-        if (nextEntry.source === "area") {
-          speakText(nextEntry.directSpeechText, nextEntry.title, "", { epoch, role: entryRole });
-          return;
-        }
-
-        if (spokenKeysInSession.has(nextEntry.key)) {
-          continue;
-        }
-        spokenKeysInSession.add(nextEntry.key);
-
-        const modeInfo = getSpeechMode();
-        const osmSentenceCount =
-          modeInfo === "intro_all" ? 4 : modeInfo === "with_body" ? 5 : modeInfo.maxSentences;
-
-        if (nextEntry.source === "osm") {
-          const message = buildOsmSpeechText(nextEntry.spot, osmSentenceCount, entryRole);
-          speakText(message, nextEntry.title, "", { epoch, role: entryRole });
-          return;
-        }
-
-        const wikiUrl = buildWikipediaUrl(nextEntry.pageid);
-
-        try {
-          if (modeInfo === "intro_all" || modeInfo === "with_body") {
-            let { introText, continuationChunks } = await fetchWikiRichExtract(nextEntry.pageid, 6, 2);
-            if (isStopped || epoch !== sessionEpoch) return;
-
-            if (!introText) {
-              const fallbackExtract = await fetchWikiSummary(nextEntry.pageid);
-              if (isStopped || epoch !== sessionEpoch) return;
-              introText = fallbackExtract;
-              addLog(`リッチ抽出が空のため概要APIへフォールバック【${nextEntry.title}】`);
-            }
-
-            const introSentences = splitSentencesJa(introText);
-            let combined = introSentences.join("");
-
-            if (modeInfo === "with_body" && continuationChunks.length > 0) {
-              const groupedByHeading = [];
-              const headingMap = new Map();
-
-              for (const chunk of continuationChunks) {
-                const heading = (chunk.heading || "").trim();
-                const sentences = splitSentencesJa(chunk.text).slice(0, 3).join("");
-                if (!sentences) continue;
-
-                const mapKey = heading || "__NO_HEADING__";
-                if (!headingMap.has(mapKey)) {
-                  const group = { heading, texts: [] };
-                  headingMap.set(mapKey, group);
-                  groupedByHeading.push(group);
-                }
-                headingMap.get(mapKey).texts.push(sentences);
-              }
-
-              const contParts = groupedByHeading.map((g) => {
-                const body = g.texts.join("");
-                return g.heading ? `続いて、${g.heading}について。${body}` : body;
-              });
-
-              if (contParts.length > 0) {
-                combined = `${combined} ${contParts.join(" ")}`.trim();
-              }
-            }
-
-            const maxChars =
-              modeInfo === "with_body"
-                ? SPEECH_MAX_CHARS_WITH_BODY
-                : SPEECH_MAX_CHARS_INTRO_ALL;
-            const bodyText = clampByChars(combined, maxChars);
-
-            const message = bodyText
-              ? `${nextEntry.introPrefix}${bodyText}`
-              : `${nextEntry.introPrefix}${nextEntry.title}についての記事が見つかりました。`;
-
-            speakText(message, nextEntry.title, wikiUrl, { epoch, role: entryRole });
-            return;
-          }
-
-          const extract = await fetchWikiSummary(nextEntry.pageid);
-          if (isStopped || epoch !== sessionEpoch) return;
-          const bodyText = formatSpeechText(extract, modeInfo.maxSentences);
-          const message = bodyText
-            ? `${nextEntry.introPrefix}${bodyText}`
-            : `${nextEntry.introPrefix}${nextEntry.title}についての記事が見つかりました。`;
-
-          speakText(message, nextEntry.title, wikiUrl, { epoch, role: entryRole });
-          return;
-        } catch (err) {
-          if (isStopped || epoch !== sessionEpoch) return;
-          addLogLink(`概要取得エラー【${nextEntry.title}】：${err.message}`, wikiUrl, "Wikipediaで確認");
-        }
-      }
-    }
-
-    function cancelSpeechSynthesis(detachOnly = false) {
-      if (currentUtterance) {
-        currentUtterance.onstart = null;
-        currentUtterance.onend = null;
-        currentUtterance.onerror = null;
-        currentUtterance = null;
-      }
-      isSpeaking = false;
-      if (!detachOnly && "speechSynthesis" in window) {
-        try {
-          window.speechSynthesis.cancel();
-        } catch (_) {
-          // キャンセル失敗は無視
-        }
-      }
-    }
-
-    function getJapaneseVoices() {
-      if (!("speechSynthesis" in window) || typeof window.speechSynthesis.getVoices !== "function") {
-        return [];
-      }
-      const voices = window.speechSynthesis.getVoices() || [];
-      const jaVoices = voices.filter((v) => /^ja/i.test(v.lang));
-      return jaVoices.length > 0 ? jaVoices : voices;
-    }
-
-    function pickVoiceForRole(role, preferredName = "") {
-      const voices = getJapaneseVoices();
-      if (voices.length === 0) return null;
-
-      if (preferredName) {
-        const exact = voices.find((v) => v.name === preferredName);
-        if (exact) return exact;
-      }
-
-      const maleHints = /(keita|ichiro|takumi|otoya|hattori|naoki|male|man|男)/i;
-      const femaleHints = /(kyoko|mizuki|nanami|haruka|sayaka|ayumi|female|woman|女)/i;
-
-      if (role === "virtual") {
-        const male = voices.find((v) => /^ja/i.test(v.lang) && maleHints.test(v.name));
-        if (male) return male;
-        const jaVoices = voices.filter((v) => /^ja/i.test(v.lang));
-        return jaVoices[1] || jaVoices[0] || voices[0];
-      }
-
-      const female = voices.find((v) => /^ja/i.test(v.lang) && femaleHints.test(v.name));
-      return female || voices.find((v) => /^ja/i.test(v.lang)) || voices[0];
-    }
-
-    function populateVoiceSelects() {
-      if (!realVoiceSelectEl || !virtualVoiceSelectEl) return;
-      const voices = getJapaneseVoices();
-      const jaVoices = voices.filter((v) => /^ja/i.test(v.lang));
-      const list = jaVoices.length > 0 ? jaVoices : voices;
-
-      const rebuild = (selectEl, defaultLabel, currentVal) => {
-        selectEl.innerHTML = "";
-        const optAuto = document.createElement("option");
-        optAuto.value = "";
-        optAuto.textContent = defaultLabel;
-        selectEl.appendChild(optAuto);
-
-        for (const v of list) {
-          const opt = document.createElement("option");
-          opt.value = v.name;
-          opt.textContent = `${v.name}（${v.lang}）`;
-          selectEl.appendChild(opt);
-        }
-        if (currentVal && [...selectEl.options].some((o) => o.value === currentVal)) {
-          selectEl.value = currentVal;
-        }
-      };
-
-      rebuild(realVoiceSelectEl, "自動（女性寄り優先）", realVoiceName);
-      rebuild(virtualVoiceSelectEl, "自動（男性寄り優先）", virtualVoiceName);
-    }
-
-    function speakText(text, title, sourceUrl = "", options = {}) {
-      const { autoContinue = true, epoch = sessionEpoch } = options;
-      if (isStopped || epoch !== sessionEpoch) return;
-      if (isPaused) {
-        pausedSpeechPayload = { text, title, sourceUrl, options, epoch };
-        return;
-      }
-      pausedSpeechPayload = { text, title, sourceUrl, options, epoch };
-
-      if (!("speechSynthesis" in window)) {
-        addLog("このブラウザは音声読み上げに未対応です。");
-        return;
-      }
-
-      const role = options.role === "virtual" ? "virtual" : "real";
-      const speechText = stripReadingParenthesesForSpeech(text) || text;
-      const utterance = new SpeechSynthesisUtterance(speechText);
-      utterance.lang = "ja-JP";
-      utterance.rate = getSelectedSpeechRate();
-      const preferredVoiceName = role === "virtual" ? virtualVoiceName : realVoiceName;
-      const selectedVoice = pickVoiceForRole(role, preferredVoiceName);
-      if (selectedVoice) {
-        utterance.voice = selectedVoice;
-      }
-      utterance.pitch = role === "virtual" ? 0.85 : 1.05;
-      currentUtterance = utterance;
-
-      utterance.onstart = () => {
-        if (isStopped || epoch !== sessionEpoch) return;
-        isSpeaking = true;
-        skipRequested = false;
-        if (sourceUrl) {
-          addLogLink(`読み上げ開始【${title}】：`, sourceUrl, `Wikipedia（${title}）`);
-        } else {
-          addLog(`読み上げ開始【${title}】：${text}`);
-        }
-      };
-      utterance.onend = () => {
-        if (currentUtterance === utterance) {
-          currentUtterance = null;
-        }
-        isSpeaking = false;
-        pausedSpeechPayload = null;
-        if (isStopped || isPaused || epoch !== sessionEpoch) return;
-        if (skipRequested) {
-          skipRequested = false;
-          return;
-        }
-        addLog(`読み上げ完了【${title}】`);
-        if (autoContinue) {
-          consumeNextSpeech(epoch);
-        }
-      };
-      utterance.onerror = (event) => {
-        if (currentUtterance === utterance) {
-          currentUtterance = null;
-        }
-        isSpeaking = false;
-        if (isStopped || epoch !== sessionEpoch) return;
-        if (skipRequested) {
-          skipRequested = false;
-          return;
-        }
-        addLog(`読み上げエラー【${title}】（${event?.error || "unknown"}）`);
-        if (autoContinue) {
-          consumeNextSpeech(epoch);
-        }
-      };
-
-      window.speechSynthesis.speak(utterance);
-    }
-
-    // Screen Wake Lock API 制御
-    async function requestScreenWakeLock(reason = "") {
-      if (!wakeLockWanted) return;
-      if (!("wakeLock" in navigator) || typeof navigator.wakeLock?.request !== "function") {
-        if (reason === "start") {
-          addLog("画面スリープ防止：このブラウザは Wake Lock API に未対応です。");
-        }
-        return;
-      }
-      if (document.visibilityState !== "visible") return;
-      if (wakeLockSentinel && !wakeLockSentinel.released) return;
-
-      try {
-        wakeLockSentinel = await navigator.wakeLock.request("screen");
-        wakeLockSentinel.addEventListener("release", () => {
-          wakeLockSentinel = null;
-          if (wakeLockWanted && document.visibilityState === "visible") {
-            addLog("画面スリープ防止：ロックが解除されました（復帰時に再試行します）。");
-          }
-        });
-        addLog(
-          reason === "resume"
-            ? "画面スリープ防止：復帰して再有効化しました。"
-            : "画面スリープ防止：有効化しました。"
-        );
-      } catch (err) {
-        addLog(`画面スリープ防止：取得できませんでした（${err.message}）`);
-      }
-    }
-
-    async function releaseScreenWakeLock(clearWanted = true) {
-      if (clearWanted) {
-        wakeLockWanted = false;
-      }
-      if (wakeLockSentinel) {
-        try {
-          await wakeLockSentinel.release();
-        } catch (_) {
-          // 解除済みは無視
-        }
-        wakeLockSentinel = null;
-      }
-    }
-
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && wakeLockWanted) {
-        requestScreenWakeLock("resume");
-      }
-    });
-
-    // 1. 逆ジオコーディングで地名候補（広い範囲→狭い範囲）と住所上の道路名を取得
-    async function fetchReverseGeocode(lat, lng) {
-      const params = new URLSearchParams({
-        format: "jsonv2",
-        lat: String(lat),
-        lon: String(lng),
-        "accept-language": "ja",
-        zoom: "17",
-        addressdetails: "1"
-      });
-
-      const url = `https://nominatim.openstreetmap.org/reverse?${params.toString()}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`逆ジオコーディング HTTP ${res.status}`);
-      const data = await res.json();
-      const addr = data?.address || {};
-
-      const rawCandidates = [
-        addr.city || addr.town || addr.village,
-        addr.city_district,
-        addr.suburb,
-        addr.neighbourhood,
-        addr.quarter
-      ].filter(Boolean);
-
-      const cityWard = (addr.city || addr.town || addr.village || addr.city_district || "").trim();
-      return {
-        placeCandidates: [...new Set(rawCandidates)],
-        cityWard,
-        roadName: typeof addr.road === "string" ? addr.road.trim() : ""
-      };
-    }
-
-    function buildOsmCacheKey(lat, lng) {
-      const latBucket = Math.round(lat / OSM_CACHE_GRID_DEG);
-      const lngBucket = Math.round(lng / OSM_CACHE_GRID_DEG);
-      return `${latBucket}:${lngBucket}`;
-    }
-
-    // Overpass API 呼び出し（XML/HTML応答の検知・フォーム送信・予備ミラー・クールダウン対応）
-    async function queryOverpass(queryText) {
-      if (Date.now() < overpassCooldownUntil) {
-        const remainSec = Math.ceil((overpassCooldownUntil - Date.now()) / 1000);
-        throw new Error(`クールダウン中（残り${remainSec}秒）`);
-      }
-
-      const errors = [];
-      for (const endpoint of OVERPASS_ENDPOINTS) {
-        try {
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 12000);
-
-          const formBody = new URLSearchParams({ data: queryText });
-          const res = await fetch(endpoint, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"
-            },
-            body: formBody.toString(),
-            signal: controller.signal
-          });
-          clearTimeout(timer);
-
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-          const rawText = await res.text();
-          const trimmed = rawText.trim();
-          if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {
-            const preview = trimmed.slice(0, 40).replace(/\s+/g, " ");
-            throw new Error(`JSON以外の応答（${preview}…）`);
-          }
-
-          return JSON.parse(trimmed);
-        } catch (err) {
-          const host = endpoint.replace(/^https?:\/\//, "").split("/")[0];
-          errors.push(`${host}:${err.message}`);
-        }
-      }
-      overpassCooldownUntil = Date.now() + OVERPASS_COOLDOWN_MS;
-      throw new Error(errors.join(" / ") || "Overpass API 応答なし");
-    }
-
-    // OSMタグから種別ラベルを判定
-    function classifyOsmSpot(tags = {}) {
-      if (tags.leisure === "park") return "公園";
-      if (tags.amenity === "place_of_worship") {
-        if (tags.religion === "shinto") return "神社";
-        if (tags.religion === "buddhist") return "寺院";
-        return "礼拝所";
-      }
-      if (tags.historic) return "史跡";
-      return "スポット";
-    }
-
-    // 道路とOSMスポット（公園・神社・寺院・史跡）を1回のOverpassクエリでまとめて取得
-    async function fetchNearbyOsmData(lat, lng) {
-      const query = `
+      sapporo: { label: "札幌駅", lat: 43.06887781763565, lng: 141.35105578517673 },
+      sendai: { label: "仙台駅", lat: 38.26009313205154, lng: 140.8831272262288 },
+      shinjuku: { label: "新宿駅", lat: 35.68971429237509, lng: 139.7008974457283 },
+      ikebukuro: { label: "池袋駅", lat: 35.729499760524156, lng: 139.70981430328519 },
+      ginza: { label: "銀座駅", lat: 35.671868833826785, lng: 139.76455728510646 },
+      asakusa: { label: "浅草駅", lat: 35.70993527197983, lng: 139.79679146952398 }
+ };
+
+ let virtualEnabled = true;
+ let virtualLabel = "京都駅";
+ let virtualAnchorLat = VIRTUAL_PRESETS.kyoto.lat;
+ let virtualAnchorLng = VIRTUAL_PRESETS.kyoto.lng;
+ let realAnchorLat = null;
+ let realAnchorLng = null;
+ let virtualLastSearchLat = null;
+ let virtualLastSearchLng = null;
+ let virtualLastAnnouncedArea = null;
+ let virtualLastAnnouncedCityWard = null;
+ let virtualLastElevationMeters = null;
+ let virtualLastElevationLat = null;
+ let virtualLastElevationLng = null;
+ let isVirtualChecking = false;
+ const VIRTUAL_MAX_DRIFT_METERS = 15000; // 仮想基準点から15km超の乖離はGPS跳躍とみなして検索スキップ
+ const VIRTUAL_OSM_MAX_DIST_METERS = 5000; // 仮想OSMスポットの距離上限（5km）
+ const VIRTUAL_WIKI_MAX_ANCHOR_DIST_METERS = 15000; // 仮想Wiki施設の基準点からの上限（15km）
+ let realVoiceName = "";
+ let virtualVoiceName = "";
+
+ const statusEl = document.getElementById("status");
+ const pauseBtnEl = document.getElementById("pauseBtn");
+ const coordsEl = document.getElementById("coords");
+ const stackInfoEl = document.getElementById("stackInfo");
+ const placeInfoEl = document.getElementById("placeInfo");
+ const sentenceCountSelectEl = document.getElementById("sentenceCountSelect");
+ const rateSelectEl = document.getElementById("rateSelect");
+ const distanceIntervalSelectEl = document.getElementById("distanceIntervalSelect");
+ const spotRadiusSelectEl = document.getElementById("spotRadiusSelect");
+ const reSearchMoveSelectEl = document.getElementById("reSearchMoveSelect");
+ const logEl = document.getElementById("log");
+ const virtualEnabledCheckboxEl = document.getElementById("virtualEnabledCheckbox");
+ const virtualPresetSelectEl = document.getElementById("virtualPresetSelect");
+ const virtualCoordsInputEl = document.getElementById("virtualCoordsInput");
+ const virtualInfoEl = document.getElementById("virtualInfo");
+ const virtualPlaceInfoEl = document.getElementById("virtualPlaceInfo");
+ const realVoiceSelectEl = document.getElementById("realVoiceSelect");
+ const virtualVoiceSelectEl = document.getElementById("virtualVoiceSelect");
+
+ function appendLogRow(buildContent) {
+ const time = new Date().toLocaleTimeString("ja-JP");
+ const line = document.createElement("div");
+ line.className = "log-line";
+
+ const timeSpan = document.createElement("span");
+ timeSpan.textContent = `[${time}] `;
+ line.appendChild(timeSpan);
+
+ buildContent(line);
+ logEl.prepend(line);
+ }
+
+ function addLog(message) {
+ appendLogRow((line) => {
+ const msgSpan = document.createElement("span");
+ msgSpan.textContent = message;
+ line.appendChild(msgSpan);
+ });
+ }
+
+ function addLogLink(message, url, label = url) {
+ appendLogRow((line) => {
+ const msgSpan = document.createElement("span");
+ msgSpan.textContent = `${message} `;
+ line.appendChild(msgSpan);
+
+ if (url) {
+ const link = document.createElement("a");
+ link.href = url;
+ link.target = "_blank";
+ link.rel = "noopener noreferrer";
+ link.textContent = label;
+ line.appendChild(link);
+ }
+ });
+ }
+
+ function buildLogMarkdown() {
+ const lines = [...logEl.querySelectorAll(".log-line")].reverse();
+ const dateStr = new Date().toLocaleDateString("ja-JP");
+ const mdLines = [`# 街歩きガイド ログ（${dateStr}）`, ""];
+
+ for (const line of lines) {
+ const clone = line.cloneNode(true);
+ clone.querySelectorAll("a").forEach((a) => {
+ const href = a.getAttribute("href") || "";
+ const label = (a.textContent || href).trim();
+ const mdLink = href ? `[${label}](${href})` : label;
+ a.replaceWith(document.createTextNode(mdLink));
+ });
+ const text = (clone.textContent || "").replace(/\s+/g, " ").trim();
+ if (text) {
+ mdLines.push(`- ${text}`);
+ }
+ }
+
+ return mdLines.join("\n");
+ }
+
+ function formatFileStamp() {
+ const now = new Date();
+ const pad = (n) => String(n).padStart(2, "0");
+ return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+ }
+
+ function buildWikipediaUrl(pageid) {
+ return `https://ja.wikipedia.org/?curid=${encodeURIComponent(String(pageid))}`;
+ }
+
+ function getSpeechMode() {
+ const val = sentenceCountSelectEl.value;
+ if (val === "intro_all" || val === "with_body") return val;
+ const num = Number(val);
+ return {
+ mode: "sentences",
+ maxSentences: Number.isFinite(num) && num >= 1 ? num : 4
+ };
+ }
+
+ function getSelectedSentenceLabel() {
+ const modeInfo = getSpeechMode();
+ if (modeInfo === "intro_all") return "概要全文";
+ if (modeInfo === "with_body") return "概要全文＋続き";
+ return `${modeInfo.maxSentences}文`;
+ }
+
+ function getSelectedSpeechRate() {
+ const val = Number(rateSelectEl.value);
+ return Number.isFinite(val) && val >= 0.5 && val <= 2.0 ? val : 1.05;
+ }
+
+ function getDistanceIntervalMeters() {
+ const val = Number(distanceIntervalSelectEl.value);
+ return Number.isFinite(val) && val > 0 ? val : 0;
+ }
+
+ function formatDistanceLabel(meters) {
+ if (meters >= 1000) {
+ const km = meters / 1000;
+ return `${Number.isInteger(km) ? km : km.toFixed(1)}キロメートル`;
+ }
+ return `${Math.round(meters)}メートル`;
+ }
+
+ function createDistanceEntry(milestoneMeters) {
+ const label = formatDistanceLabel(milestoneMeters);
+ return {
+ key: `dist-${milestoneMeters}-${Date.now()}`,
+ source: "area",
+ title: `移動距離（${label}）`,
+ kind: "距離",
+ directSpeechText: `ここまで約${label}歩きました。`
+ };
+ }
+
+ function updateStackInfo() {
+ const nextItem = speechStack[speechStack.length - 1];
+ const nextLabel = nextItem ? `（次[${nextItem.kind}]：${nextItem.title}）` : "";
+ stackInfoEl.textContent = `待機スタック：${speechStack.length}件${nextLabel}`;
+ }
+
+ function getDistanceMeters(lat1, lon1, lat2, lon2) {
+ const R = 6371000;
+ const toRad = (deg) => (deg * Math.PI) / 180;
+ const dLat = toRad(lat2 - lat1);
+ const dLon = toRad(lon2 - lon1);
+ const a =
+ Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+ Math.cos(toRad(lat1)) *
+ Math.cos(toRad(lat2)) *
+ Math.sin(dLon / 2) *
+ Math.sin(dLon / 2);
+ const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+ return R * c;
+ }
+
+ function splitSentencesJa(rawText) {
+ if (!rawText) return [];
+ const cleaned = rawText.replace(/\s+/g, " ").trim();
+ const rawParts = cleaned.match(/[^。．！？]+[。．！？]?/g) || [];
+ return rawParts
+ .map((s) => s.trim())
+ .filter((s) => s.length > 0 && !/^[。．！？]+$/.test(s));
+ }
+
+ function clampByChars(text, maxChars) {
+ if (!text || text.length <= maxChars) return text;
+ return text.slice(0, maxChars).replace(/[、，。．！？\s]+$/, "") + "…";
+ }
+
+ function formatSpeechText(rawText, maxSentences, maxChars = SPEECH_MAX_CHARS_NORMAL) {
+ const sentences = splitSentencesJa(rawText);
+ const summary = sentences.slice(0, maxSentences).join("");
+ return clampByChars(summary, maxChars);
+ }
+
+ // ひらがな・カタカナ・長音・中黒・空白のみの括弧を除去（読み上げ用）
+ function stripReadingParenthesesForSpeech(text) {
+ if (!text) return "";
+
+ const readingOnlyPattern =
+ /[（(]\s*(?:[ぁ-ゖァ-ンー・･・\s・　]+)\s*[）)]/g;
+
+ let result = text;
+ let prev = "";
+ while (result !== prev) {
+ prev = result;
+ result = result.replace(readingOnlyPattern, "");
+ }
+
+ return result
+ .replace(/\s{2,}/g, " ")
+ .replace(/\s+([。．、，！？])/g, "$1")
+ .trim();
+ }
+
+ // 受け取った配列の「先頭要素」が最初に pop() されるよう、逆順でスタック末尾へ積む
+ function pushBatchToStackInPopOrder(orderedEntries) {
+ const reversed = [...orderedEntries].reverse();
+ for (const entry of reversed) {
+ if (spokenKeysInSession.has(entry.key)) continue;
+ speechStack = speechStack.filter((item) => item.key !== entry.key);
+ speechStack.push(entry);
+ }
+ updateStackInfo();
+ }
+
+ // 逆ジオコーディング候補（広→狭）から、切り替わり判定に使う代表エリア名を選ぶ
+ function pickCurrentAreaLabel(placeCandidates = []) {
+ if (!Array.isArray(placeCandidates) || placeCandidates.length === 0) return "";
+ return placeCandidates[placeCandidates.length - 1].trim();
+ }
+
+ // 括弧内の地名リストから重複・包含要素を除去する（基本パターン）
+ function deduplicateAreaParts(parts, leadArea = "") {
+ const cleaned = (parts || [])
+ .map((s) => (s || "").trim())
+ .filter(Boolean);
+
+ const leadNorm = leadArea.replace(/(に入りました|付近|周辺).*$/, "").trim();
+
+ const unique = [];
+ for (const item of cleaned) {
+ if (!unique.includes(item)) unique.push(item);
+ }
+
+ return unique.filter((item, idx) => {
+ if (/(市|区|郡|町村)$/.test(item)) return true;
+
+ if (leadNorm && (item === leadNorm || leadNorm.includes(item))) {
+ if (!/[0-9０-９一二三四五六七八九十]+丁目/.test(item)) return false;
+ }
+
+ const isSubsumedByOther = unique.some((other, otherIdx) => {
+ if (idx === otherIdx) return false;
+ return other.length > item.length && other.startsWith(item);
+ });
+ if (isSubsumedByOther) return false;
+
+ return true;
+ });
+ }
+
+ // 住所変化時にスタック最上位へ割り込ませるエントリを作成
+ function createAreaEntry(areaName, placeCandidates = []) {
+ const dedupedParts = deduplicateAreaParts(placeCandidates, areaName);
+ const hierarchyText =
+ dedupedParts.length > 0 ? `（${dedupedParts.join("・")}）` : "";
+ return {
+ key: `area-${areaName}`,
+ source: "area",
+ title: `${areaName}に入りました`,
+ kind: "エリア",
+ directSpeechText: `${areaName}に入りました${hierarchyText}。`
+ };
+ }
+
+ function weatherCodeToJa(code) {
+ if (code === 0) return "快晴";
+ if (code === 1 || code === 2) return "晴れ";
+ if (code === 3) return "曇り";
+ if (code === 45 || code === 48) return "霧";
+ if (code >= 51 && code <= 57) return "霧雨";
+ if (code >= 61 && code <= 67) return "雨";
+ if (code >= 71 && code <= 77) return "雪";
+ if (code >= 80 && code <= 82) return "にわか雨";
+ if (code >= 85 && code <= 86) return "にわか雪";
+ if (code >= 95) return "雷雨";
+ return "変わりやすい天気";
+ }
+
+ async function fetchWeatherSummary(cityWard, lat, lng) {
+ const cached = weatherCache.get(cityWard);
+ if (cached && Date.now() - cached.fetchedAt < WEATHER_CACHE_TTL_MS) {
+ return { text: cached.summaryText, fromCache: true };
+ }
+
+ const params = new URLSearchParams({
+ latitude: String(lat),
+ longitude: String(lng),
+ current: "temperature_2m,weather_code",
+ daily: "weather_code,temperature_2m_max,precipitation_probability_max",
+ timezone: "Asia/Tokyo",
+ forecast_days: "1"
+ });
+
+ const url = `https://api.open-meteo.com/v1/forecast?${params.toString()}`;
+ const controller = new AbortController();
+ const timer = setTimeout(() => controller.abort(), 7000);
+ const res = await fetch(url, { signal: controller.signal });
+ clearTimeout(timer);
+ if (!res.ok) throw new Error(`天気API HTTP ${res.status}`);
+
+ const data = await res.json();
+ const curTemp = data?.current?.temperature_2m;
+ const curCode = data?.current?.weather_code;
+ const maxTemp = data?.daily?.temperature_2m_max?.[0];
+ const precipProb = data?.daily?.precipitation_probability_max?.[0];
+
+ const parts = [];
+ if (typeof curCode === "number") {
+ parts.push(`現在の天気は${weatherCodeToJa(curCode)}`);
+ }
+ if (typeof curTemp === "number") {
+ parts.push(`気温は${Math.round(curTemp)}度`);
+ }
+ if (typeof maxTemp === "number") {
+ parts.push(`最高気温は${Math.round(maxTemp)}度の予報`);
+ }
+ if (typeof precipProb === "number") {
+ parts.push(`降水確率は${Math.round(precipProb)}パーセント`);
+ }
+
+ const summaryText = parts.length > 0 ? `今日の${parts.join("、")}です。` : "";
+ if (summaryText) {
+ weatherCache.set(cityWard, { fetchedAt: Date.now(), summaryText });
+ }
+ return { text: summaryText, fromCache: false };
+ }
+
+ async function fetchGsiElevation(lat, lng) {
+ const params = new URLSearchParams({
+ lon: String(lng),
+ lat: String(lat),
+ output: "json"
+ });
+ const url = `https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php?${params.toString()}`;
+ const controller = new AbortController();
+ const timer = setTimeout(() => controller.abort(), 6000);
+ const res = await fetch(url, { signal: controller.signal });
+ clearTimeout(timer);
+ if (!res.ok) throw new Error(`標高API HTTP ${res.status}`);
+ const data = await res.json();
+ const elev = Number(data?.elevation);
+ return Number.isFinite(elev) ? elev : null;
+ }
+
+ function createElevationEntry(deltaMeters, currentElevMeters) {
+ const absDelta = Math.round(Math.abs(deltaMeters));
+ const direction = deltaMeters > 0 ? "上り" : "下り";
+ const phrase =
+ deltaMeters > 0
+ ? `ここから少し上り坂です。標高が約${absDelta}メートル上がりました（現在約${Math.round(currentElevMeters)}メートル）。`
+ : `ここから少し下り坂です。標高が約${absDelta}メートル下がりました（現在約${Math.round(currentElevMeters)}メートル）。`;
+
+ return {
+ key: `elev-${direction}-${Math.round(currentElevMeters)}`,
+ source: "area",
+ title: `地形案内（${direction}${absDelta}m）`,
+ kind: "標高",
+ directSpeechText: phrase
+ };
+ }
+
+ // OSMスポットの読み上げ文を構築（列挙のみ）
+ function buildOsmSpeechText(spot, sentenceCount, role = "real") {
+ const distMeters = Math.max(1, Math.round(spot.dist));
+ const lead = role === "virtual" ? "仮想ルートでは、" : "";
+ const parts = [
+ `${lead}近くに${spot.categoryLabel}の${spot.title}があります。約${distMeters}メートル先です。`
+ ];
+ if (spot.note && sentenceCount >= 2) {
+ parts.push(spot.note);
+ }
+ return parts.join("");
+ }
+
+ function updatePauseButtonLabel() {
+ if (!pauseBtnEl) return;
+ pauseBtnEl.textContent = isPaused ? "再開" : "一時停止";
+ }
+
+ async function consumeNextSpeech(epoch = sessionEpoch) {
+ if (isStopped || isPaused || epoch !== sessionEpoch) return;
+ if (isSpeaking || window.speechSynthesis?.speaking) return;
+
+ while (speechStack.length > 0) {
+ if (isStopped || isPaused || epoch !== sessionEpoch) return;
+
+ const nextEntry = speechStack.pop();
+ updateStackInfo();
+
+ if (!nextEntry) continue;
+
+ const entryRole = nextEntry.role || (String(nextEntry.key || "").startsWith("v") ? "virtual" : "real");
+ if (nextEntry.source === "area") {
+ speakText(nextEntry.directSpeechText, nextEntry.title, "", { epoch, role: entryRole });
+ return;
+ }
+
+ if (spokenKeysInSession.has(nextEntry.key)) {
+ continue;
+ }
+ spokenKeysInSession.add(nextEntry.key);
+
+ const modeInfo = getSpeechMode();
+ const osmSentenceCount =
+ modeInfo === "intro_all" ? 4 : modeInfo === "with_body" ? 5 : modeInfo.maxSentences;
+
+ if (nextEntry.source === "osm") {
+ const message = buildOsmSpeechText(nextEntry.spot, osmSentenceCount, entryRole);
+ speakText(message, nextEntry.title, "", { epoch, role: entryRole });
+ return;
+ }
+
+ const wikiUrl = buildWikipediaUrl(nextEntry.pageid);
+
+ try {
+ if (modeInfo === "intro_all" || modeInfo === "with_body") {
+ let { introText, continuationChunks } = await fetchWikiRichExtract(nextEntry.pageid, 6, 2);
+ if (isStopped || epoch !== sessionEpoch) return;
+
+ if (!introText) {
+ const fallbackExtract = await fetchWikiSummary(nextEntry.pageid);
+ if (isStopped || epoch !== sessionEpoch) return;
+ introText = fallbackExtract;
+ addLog(`リッチ抽出が空のため概要APIへフォールバック【${nextEntry.title}】`);
+ }
+
+ const introSentences = splitSentencesJa(introText);
+ let combined = introSentences.join("");
+
+ if (modeInfo === "with_body" && continuationChunks.length > 0) {
+ const groupedByHeading = [];
+ const headingMap = new Map();
+
+ for (const chunk of continuationChunks) {
+ const heading = (chunk.heading || "").trim();
+ const sentences = splitSentencesJa(chunk.text).slice(0, 3).join("");
+ if (!sentences) continue;
+
+ const mapKey = heading || "__NO_HEADING__";
+ if (!headingMap.has(mapKey)) {
+ const group = { heading, texts: [] };
+ headingMap.set(mapKey, group);
+ groupedByHeading.push(group);
+ }
+ headingMap.get(mapKey).texts.push(sentences);
+ }
+
+ const contParts = groupedByHeading.map((g) => {
+ const body = g.texts.join("");
+ return g.heading ? `続いて、${g.heading}について。${body}` : body;
+ });
+
+ if (contParts.length > 0) {
+ combined = `${combined} ${contParts.join(" ")}`.trim();
+ }
+ }
+
+ const maxChars =
+ modeInfo === "with_body"
+ ? SPEECH_MAX_CHARS_WITH_BODY
+ : SPEECH_MAX_CHARS_INTRO_ALL;
+ const bodyText = clampByChars(combined, maxChars);
+
+ const message = bodyText
+ ? `${nextEntry.introPrefix}${bodyText}`
+ : `${nextEntry.introPrefix}${nextEntry.title}についての記事が見つかりました。`;
+
+ speakText(message, nextEntry.title, wikiUrl, { epoch, role: entryRole });
+ return;
+ }
+
+ const extract = await fetchWikiSummary(nextEntry.pageid);
+ if (isStopped || epoch !== sessionEpoch) return;
+ const bodyText = formatSpeechText(extract, modeInfo.maxSentences);
+ const message = bodyText
+ ? `${nextEntry.introPrefix}${bodyText}`
+ : `${nextEntry.introPrefix}${nextEntry.title}についての記事が見つかりました。`;
+
+ speakText(message, nextEntry.title, wikiUrl, { epoch, role: entryRole });
+ return;
+ } catch (err) {
+ if (isStopped || epoch !== sessionEpoch) return;
+ addLogLink(`概要取得エラー【${nextEntry.title}】：${err.message}`, wikiUrl, "Wikipediaで確認");
+ }
+ }
+ }
+
+ function cancelSpeechSynthesis(detachOnly = false) {
+ if (currentUtterance) {
+ currentUtterance.onstart = null;
+ currentUtterance.onend = null;
+ currentUtterance.onerror = null;
+ currentUtterance = null;
+ }
+ isSpeaking = false;
+ if (!detachOnly && "speechSynthesis" in window) {
+ try {
+ window.speechSynthesis.cancel();
+ } catch (_) {
+ // キャンセル失敗は無視
+ }
+ }
+ }
+
+ function getJapaneseVoices() {
+ if (!("speechSynthesis" in window) || typeof window.speechSynthesis.getVoices !== "function") {
+ return [];
+ }
+ const voices = window.speechSynthesis.getVoices() || [];
+ const jaVoices = voices.filter((v) => /^ja/i.test(v.lang));
+ return jaVoices.length > 0 ? jaVoices : voices;
+ }
+
+ function pickVoiceForRole(role, preferredName = "") {
+ const voices = getJapaneseVoices();
+ if (voices.length === 0) return null;
+
+ if (preferredName) {
+ const exact = voices.find((v) => v.name === preferredName);
+ if (exact) return exact;
+ }
+
+ const maleHints = /(keita|ichiro|takumi|otoya|hattori|naoki|male|man|男)/i;
+ const femaleHints = /(kyoko|mizuki|nanami|haruka|sayaka|ayumi|female|woman|女)/i;
+
+ if (role === "virtual") {
+ const male = voices.find((v) => /^ja/i.test(v.lang) && maleHints.test(v.name));
+ if (male) return male;
+ const jaVoices = voices.filter((v) => /^ja/i.test(v.lang));
+ return jaVoices[1] || jaVoices[0] || voices[0];
+ }
+
+ const female = voices.find((v) => /^ja/i.test(v.lang) && femaleHints.test(v.name));
+ return female || voices.find((v) => /^ja/i.test(v.lang)) || voices[0];
+ }
+
+ function populateVoiceSelects() {
+ if (!realVoiceSelectEl || !virtualVoiceSelectEl) return;
+ const voices = getJapaneseVoices();
+ const jaVoices = voices.filter((v) => /^ja/i.test(v.lang));
+ const list = jaVoices.length > 0 ? jaVoices : voices;
+
+ const rebuild = (selectEl, defaultLabel, currentVal) => {
+ selectEl.innerHTML = "";
+ const optAuto = document.createElement("option");
+ optAuto.value = "";
+ optAuto.textContent = defaultLabel;
+ selectEl.appendChild(optAuto);
+
+ for (const v of list) {
+ const opt = document.createElement("option");
+ opt.value = v.name;
+ opt.textContent = `${v.name}（${v.lang}）`;
+ selectEl.appendChild(opt);
+ }
+ if (currentVal && [...selectEl.options].some((o) => o.value === currentVal)) {
+ selectEl.value = currentVal;
+ }
+ };
+
+ rebuild(realVoiceSelectEl, "自動（女性寄り優先）", realVoiceName);
+ rebuild(virtualVoiceSelectEl, "自動（男性寄り優先）", virtualVoiceName);
+ }
+
+ function speakText(text, title, sourceUrl = "", options = {}) {
+ const { autoContinue = true, epoch = sessionEpoch } = options;
+ if (isStopped || epoch !== sessionEpoch) return;
+ if (isPaused) {
+ pausedSpeechPayload = { text, title, sourceUrl, options, epoch };
+ return;
+ }
+ pausedSpeechPayload = { text, title, sourceUrl, options, epoch };
+
+ if (!("speechSynthesis" in window)) {
+ addLog("このブラウザは音声読み上げに未対応です。");
+ return;
+ }
+
+ const role = options.role === "virtual" ? "virtual" : "real";
+ const speechText = stripReadingParenthesesForSpeech(text) || text;
+ const utterance = new SpeechSynthesisUtterance(speechText);
+ utterance.lang = "ja-JP";
+ utterance.rate = getSelectedSpeechRate();
+ const preferredVoiceName = role === "virtual" ? virtualVoiceName : realVoiceName;
+ const selectedVoice = pickVoiceForRole(role, preferredVoiceName);
+ if (selectedVoice) {
+ utterance.voice = selectedVoice;
+ }
+ utterance.pitch = role === "virtual" ? 0.85 : 1.05;
+ currentUtterance = utterance;
+
+ utterance.onstart = () => {
+ if (isStopped || epoch !== sessionEpoch) return;
+ isSpeaking = true;
+ skipRequested = false;
+ if (sourceUrl) {
+ addLogLink(`読み上げ開始【${title}】：`, sourceUrl, `Wikipedia（${title}）`);
+ } else {
+ addLog(`読み上げ開始【${title}】：${text}`);
+ }
+ };
+ utterance.onend = () => {
+ if (currentUtterance === utterance) {
+ currentUtterance = null;
+ }
+ isSpeaking = false;
+ pausedSpeechPayload = null;
+ if (isStopped || isPaused || epoch !== sessionEpoch) return;
+ if (skipRequested) {
+ skipRequested = false;
+ return;
+ }
+ addLog(`読み上げ完了【${title}】`);
+ if (autoContinue) {
+ consumeNextSpeech(epoch);
+ }
+ };
+ utterance.onerror = (event) => {
+ if (currentUtterance === utterance) {
+ currentUtterance = null;
+ }
+ isSpeaking = false;
+ if (isStopped || epoch !== sessionEpoch) return;
+ if (skipRequested) {
+ skipRequested = false;
+ return;
+ }
+ addLog(`読み上げエラー【${title}】（${event?.error || "unknown"}）`);
+ if (autoContinue) {
+ consumeNextSpeech(epoch);
+ }
+ };
+
+ window.speechSynthesis.speak(utterance);
+ }
+
+ // Screen Wake Lock API 制御
+ async function requestScreenWakeLock(reason = "") {
+ if (!wakeLockWanted) return;
+ if (!("wakeLock" in navigator) || typeof navigator.wakeLock?.request !== "function") {
+ if (reason === "start") {
+ addLog("画面スリープ防止：このブラウザは Wake Lock API に未対応です。");
+ }
+ return;
+ }
+ if (document.visibilityState !== "visible") return;
+ if (wakeLockSentinel && !wakeLockSentinel.released) return;
+
+ try {
+ wakeLockSentinel = await navigator.wakeLock.request("screen");
+ wakeLockSentinel.addEventListener("release", () => {
+ wakeLockSentinel = null;
+ if (wakeLockWanted && document.visibilityState === "visible") {
+ addLog("画面スリープ防止：ロックが解除されました（復帰時に再試行します）。");
+ }
+ });
+ addLog(
+ reason === "resume"
+ ? "画面スリープ防止：復帰して再有効化しました。"
+ : "画面スリープ防止：有効化しました。"
+ );
+ } catch (err) {
+ addLog(`画面スリープ防止：取得できませんでした（${err.message}）`);
+ }
+ }
+
+ async function releaseScreenWakeLock(clearWanted = true) {
+ if (clearWanted) {
+ wakeLockWanted = false;
+ }
+ if (wakeLockSentinel) {
+ try {
+ await wakeLockSentinel.release();
+ } catch (_) {
+ // 解除済みは無視
+ }
+ wakeLockSentinel = null;
+ }
+ }
+
+ document.addEventListener("visibilitychange", () => {
+ if (document.visibilityState === "visible" && wakeLockWanted) {
+ requestScreenWakeLock("resume");
+ }
+ });
+
+ // 1. 逆ジオコーディングで地名候補（広い範囲→狭い範囲）と住所上の道路名を取得
+ async function fetchReverseGeocode(lat, lng) {
+ const params = new URLSearchParams({
+ format: "jsonv2",
+ lat: String(lat),
+ lon: String(lng),
+ "accept-language": "ja",
+ zoom: "17",
+ addressdetails: "1"
+ });
+
+ const url = `https://nominatim.openstreetmap.org/reverse?${params.toString()}`;
+ const res = await fetch(url);
+ if (!res.ok) throw new Error(`逆ジオコーディング HTTP ${res.status}`);
+ const data = await res.json();
+ const addr = data?.address || {};
+
+ const rawCandidates = [
+ addr.city || addr.town || addr.village,
+ addr.city_district,
+ addr.suburb,
+ addr.neighbourhood,
+ addr.quarter
+ ].filter(Boolean);
+
+ const cityWard = (addr.city || addr.town || addr.village || addr.city_district || "").trim();
+ return {
+ placeCandidates: [...new Set(rawCandidates)],
+ cityWard,
+ roadName: typeof addr.road === "string" ? addr.road.trim() : ""
+ };
+ }
+
+ function buildOsmCacheKey(lat, lng) {
+ const latBucket = Math.round(lat / OSM_CACHE_GRID_DEG);
+ const lngBucket = Math.round(lng / OSM_CACHE_GRID_DEG);
+ return `${latBucket}:${lngBucket}`;
+ }
+
+ // Overpass API 呼び出し（XML/HTML応答の検知・フォーム送信・予備ミラー・クールダウン対応）
+ async function queryOverpass(queryText) {
+ if (Date.now() < overpassCooldownUntil) {
+ const remainSec = Math.ceil((overpassCooldownUntil - Date.now()) / 1000);
+ throw new Error(`クールダウン中（残り${remainSec}秒）`);
+ }
+
+ const errors = [];
+ for (const endpoint of OVERPASS_ENDPOINTS) {
+ try {
+ const controller = new AbortController();
+ const timer = setTimeout(() => controller.abort(), 12000);
+
+ const formBody = new URLSearchParams({ data: queryText });
+ const res = await fetch(endpoint, {
+ method: "POST",
+ headers: {
+ "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"
+ },
+ body: formBody.toString(),
+ signal: controller.signal
+ });
+ clearTimeout(timer);
+
+ if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+ const rawText = await res.text();
+ const trimmed = rawText.trim();
+ if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {
+ const preview = trimmed.slice(0, 40).replace(/\s+/g, " ");
+ throw new Error(`JSON以外の応答（${preview}…）`);
+ }
+
+ return JSON.parse(trimmed);
+ } catch (err) {
+ const host = endpoint.replace(/^https?:\/\//, "").split("/")[0];
+ errors.push(`${host}:${err.message}`);
+ }
+ }
+ overpassCooldownUntil = Date.now() + OVERPASS_COOLDOWN_MS;
+ throw new Error(errors.join(" / ") || "Overpass API 応答なし");
+ }
+
+ // OSMタグから種別ラベルを判定
+ function classifyOsmSpot(tags = {}) {
+ if (tags.leisure === "park") return "公園";
+ if (tags.amenity === "place_of_worship") {
+ if (tags.religion === "shinto") return "神社";
+ if (tags.religion === "buddhist") return "寺院";
+ return "礼拝所";
+ }
+ if (tags.historic) return "史跡";
+ return "スポット";
+ }
+
+ // 道路とOSMスポット（公園・神社・寺院・史跡）を1回のOverpassクエリでまとめて取得
+ async function fetchNearbyOsmData(lat, lng) {
+ const query = `
 [out:json][timeout:12];
 (
-  node["leisure"="park"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
-  way["leisure"="park"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
-  node["amenity"="place_of_worship"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
-  way["amenity"="place_of_worship"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
-  node["historic"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
-  way["historic"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
+ node["leisure"="park"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
+ way["leisure"="park"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
+ node["amenity"="place_of_worship"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
+ way["amenity"="place_of_worship"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
+ node["historic"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
+ way["historic"]["name"](around:${OSM_SEARCH_RADIUS_METERS},${lat},${lng});
 );
 out center 25;
 `.trim();
 
-      const cacheKey = buildOsmCacheKey(lat, lng);
-      const cached = osmCache.get(cacheKey);
-      if (cached && Date.now() - cached.fetchedAt < OSM_CACHE_TTL_MS) {
-        addLog(`OSMキャッシュ利用（${cacheKey}・残り${Math.ceil((OSM_CACHE_TTL_MS - (Date.now() - cached.fetchedAt)) / 1000)}秒）`);
-        return cached.data;
-      }
-
-      let data;
-      try {
-        data = await queryOverpass(query);
-      } catch (err) {
-        if (cached) {
-          addLog(`Overpass失敗のため期限切れOSMキャッシュへフォールバック（${err.message}）`);
-          return cached.data;
-        }
-        throw err;
-      }
-      const elements = data?.elements || [];
-
-      const roadMap = new Map();
-      const spots = [];
-
-      for (const el of elements) {
-        const tags = el?.tags || {};
-        const name = typeof tags.name === "string" ? tags.name.trim() : "";
-        if (!name) continue;
-
-        const spotLat = el.center?.lat ?? el.lat;
-        const spotLng = el.center?.lon ?? el.lon;
-        if (typeof spotLat !== "number" || typeof spotLng !== "number") continue;
-
-        const dist = getDistanceMeters(lat, lng, spotLat, spotLng);
-
-        const categoryLabel = classifyOsmSpot(tags);
-        if (categoryLabel !== "スポット") {
-          const note =
-            typeof tags.description === "string"
-              ? tags.description.trim()
-              : typeof tags["name:ja"] === "string" && tags["name:ja"].trim() !== name
-              ? tags["name:ja"].trim()
-              : "";
-
-          spots.push({
-            key: `osm-${el.type}-${el.id}`,
-            title: name,
-            categoryLabel,
-            dist,
-            note
-          });
-        }
-      }
-
-      const roads = [...roadMap.values()].sort((a, b) => a.dist - b.dist);
-
-      const seenTitles = new Set();
-      const uniqueSpots = [];
-      for (const s of spots.sort((a, b) => a.dist - b.dist)) {
-        const dedupeKey = `${s.title}_${Math.round(s.dist / 20)}`;
-        if (seenTitles.has(dedupeKey)) continue;
-        seenTitles.add(dedupeKey);
-        uniqueSpots.push(s);
-      }
-
-      const result = { roads, spots: uniqueSpots };
-      osmCache.set(cacheKey, { fetchedAt: Date.now(), data: result });
-      return result;
-    }
-
-    // 地名・道路名タイトルとして妥当か判定（完全一致または前方一致）
-    function isMatchedNameTitle(title, targetName) {
-      if (!title || !targetName) return false;
-      return title === targetName || title.startsWith(targetName);
-    }
-
-    // 道路名向け：完全一致、または「通り・街道・道路・線・坂・橋・バイパス」を含む記事のみ許可
-    function isMatchedRoadTitle(title, targetName) {
-      if (!title || !targetName) return false;
-      if (title === targetName) return true;
-      const roadSuffixPattern = /(通り|街道|道路|線|坂|橋|バイパス)$/;
-      return roadSuffixPattern.test(title) && (title.startsWith(targetName) || title.includes(targetName));
-    }
-
-    // 地名・道路名でWikipedia記事を検索（一致・前方一致する記事のみ採用）
-    async function searchWikiByExactOrPrefixName(targetName) {
-      const params = new URLSearchParams({
-        action: "query",
-        list: "search",
-        srsearch: `"${targetName}"`,
-        srlimit: "10",
-        format: "json",
-        origin: "*"
-      });
-
-      const url = `https://ja.wikipedia.org/w/api.php?${params.toString()}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`名称検索 HTTP ${res.status}`);
-      const data = await res.json();
-      const rawResults = data?.query?.search || [];
-
-      return rawResults.filter((item) => isMatchedNameTitle(item.title, targetName));
-    }
-
-    // 検索候補の pageid 群から座標と曖昧さ回避フラグをまとめて取得
-    async function fetchWikiMetaMap(pageids) {
-      const uniqueIds = [...new Set(pageids.map(String))].slice(0, 30);
-      if (uniqueIds.length === 0) return new Map();
-
-      const params = new URLSearchParams({
-        action: "query",
-        prop: "coordinates|pageprops",
-        ppprop: "disambiguation",
-        pageids: uniqueIds.join("|"),
-        format: "json",
-        origin: "*"
-      });
-
-      const url = `https://ja.wikipedia.org/w/api.php?${params.toString()}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`メタ取得 HTTP ${res.status}`);
-      const data = await res.json();
-      const pages = data?.query?.pages || {};
-
-      const metaMap = new Map();
-      for (const [id, page] of Object.entries(pages)) {
-        const coord = page?.coordinates?.[0];
-        metaMap.set(String(id), {
-          isDisambiguation: Boolean(page?.pageprops && "disambiguation" in page.pageprops),
-          lat: typeof coord?.lat === "number" ? coord.lat : null,
-          lon: typeof coord?.lon === "number" ? coord.lon : null
-        });
-      }
-      return metaMap;
-    }
-
-    function evaluatePlaceRelevance(item, targetName, meta, contextPlaces, lat, lng) {
-      if (meta?.isDisambiguation) {
-        return { action: "drop", reason: "曖昧さ回避" };
-      }
-
-      const snippet = (item.snippet || "").replace(/<[^>]+>/g, "");
-      const hasContextHit = contextPlaces.some(
-        (p) => p && (item.title.includes(p) || snippet.includes(p))
-      );
-
-      if (meta && typeof meta.lat === "number" && typeof meta.lon === "number") {
-        const distKm = getDistanceMeters(lat, lng, meta.lat, meta.lon) / 1000;
-        if (distKm > 80) {
-          return { action: "trivia", relevance: "low", distKm };
-        }
-        if (distKm <= 25 || hasContextHit) {
-          return { action: "keep", relevance: "high", distKm };
-        }
-        return { action: "trivia", relevance: "medium", distKm };
-      }
-
-      if (hasContextHit) {
-        return { action: "keep", relevance: "medium", distKm: null };
-      }
-      return { action: "trivia", relevance: "low", distKm: null };
-    }
-
-    // 関連キーワード（例：「〇〇町 歴史」「〇〇通り 街道」）でWikipedia記事を検索
-    async function searchWikiByRelatedQuery(queryKeyword, limit = 2) {
-      const params = new URLSearchParams({
-        action: "query",
-        list: "search",
-        srsearch: queryKeyword,
-        srlimit: String(limit),
-        format: "json",
-        origin: "*"
-      });
-
-      const url = `https://ja.wikipedia.org/w/api.php?${params.toString()}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`関連検索 HTTP ${res.status}`);
-      const data = await res.json();
-      return data?.query?.search || [];
-    }
-
-    // Wikipedia 周辺座標検索（geosearch）
-    async function fetchNearbyWikiSpots(lat, lng) {
-      const params = new URLSearchParams({
-        action: "query",
-        list: "geosearch",
-        gscoord: `${lat}|${lng}`,
-        gsradius: String(SPOT_SEARCH_RADIUS_METERS),
-        gslimit: "10",
-        format: "json",
-        origin: "*"
-      });
-
-      const url = `https://ja.wikipedia.org/w/api.php?${params.toString()}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`Wikipedia施設検索 HTTP ${res.status}`);
-      const data = await res.json();
-      return data?.query?.geosearch || [];
-    }
-
-    // Wikipedia 記事の概要を取得（文数指定モード用）
-    async function fetchWikiSummary(pageid) {
-      const params = new URLSearchParams({
-        action: "query",
-        prop: "extracts",
-        exintro: "1",
-        explaintext: "1",
-        pageids: String(pageid),
-        format: "json",
-        origin: "*"
-      });
-
-      const url = `https://ja.wikipedia.org/w/api.php?${params.toString()}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`概要取得 HTTP ${res.status}`);
-      const data = await res.json();
-      const page = data?.query?.pages?.[String(pageid)];
-      return page?.extract || "";
-    }
-
-    // HTML抽出から「概要全文」と「続く内容（見出し＋本文）」を分離取得
-    async function fetchWikiRichExtract(pageid, maxChunks = 6, maxPerHeading = 2) {
-      const params = new URLSearchParams({
-        action: "query",
-        prop: "extracts",
-        redirects: "1",
-        pageids: String(pageid),
-        format: "json",
-        origin: "*"
-      });
-
-      const url = `https://ja.wikipedia.org/w/api.php?${params.toString()}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`本文取得 HTTP ${res.status}`);
-      const data = await res.json();
-      const pages = data?.query?.pages || {};
-      const page = pages[String(pageid)] || Object.values(pages)[0];
-      const html = page?.extract || "";
-
-      if (!html) {
-        return { introText: "", continuationChunks: [] };
-      }
-
-      const doc = new DOMParser().parseFromString(html, "text/html");
-      const nodes = [...doc.body.querySelectorAll("h2, h3, p")];
-
-      const introParagraphs = [];
-      const continuationChunks = [];
-      const headingCounts = new Map();
-      let reachedHeading = false;
-      let currentHeading = "";
-
-      for (const el of nodes) {
-        const tag = el.tagName;
-        if (tag === "H2" || tag === "H3") {
-          reachedHeading = true;
-          currentHeading = (el.textContent || "").replace(/\[[^\]]*\]/g, "").trim();
-          if (/^(脚注|出典|参考文献|関連項目|外部リンク|ギャラリー)$/.test(currentHeading)) {
-            currentHeading = "__SKIP__";
-          }
-          continue;
-        }
-
-        if (tag === "P") {
-          if (el.closest("h2, h3")) continue;
-          const text = (el.textContent || "")
-            .replace(/\[[^\]]*\]/g, "")
-            .replace(/\s+/g, " ")
-            .trim();
-          if (!text) continue;
-
-          if (!reachedHeading) {
-            introParagraphs.push(text);
-          } else if (currentHeading !== "__SKIP__" && continuationChunks.length < maxChunks) {
-            const headingKey = currentHeading || "__NO_HEADING__";
-            const count = headingCounts.get(headingKey) || 0;
-            if (count >= maxPerHeading) continue;
-
-            headingCounts.set(headingKey, count + 1);
-            continuationChunks.push({
-              heading: currentHeading,
-              text
-            });
-          }
-        }
-      }
-
-      return {
-        introText: introParagraphs.join(" "),
-        continuationChunks
-      };
-    }
-
-    function parseLatLngInput(raw) {
-      if (!raw) return null;
-      const parts = raw.split(/[,、\s]+/).map((s) => s.trim()).filter(Boolean);
-      if (parts.length < 2) return null;
-      const lat = Number(parts[0]);
-      const lng = Number(parts[1]);
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-      if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
-      return { lat, lng };
-    }
-
-    function computeVirtualPosition(realLat, realLng) {
-      if (virtualAnchorLat === null || virtualAnchorLng === null) return null;
-      if (realAnchorLat === null || realAnchorLng === null) {
-        return { lat: virtualAnchorLat, lng: virtualAnchorLng, dNorth: 0, dEast: 0 };
-      }
-
-      const metersPerDegLat = 111320;
-      const metersPerDegLng = 111320 * Math.cos((realAnchorLat * Math.PI) / 180);
-      const dNorth = (realLat - realAnchorLat) * metersPerDegLat;
-      const dEast = (realLng - realAnchorLng) * metersPerDegLng;
-
-      const vMetersPerDegLng = 111320 * Math.cos((virtualAnchorLat * Math.PI) / 180);
-      const vLat = virtualAnchorLat + dNorth / metersPerDegLat;
-      const vLng = virtualAnchorLng + dEast / vMetersPerDegLng;
-
-      return { lat: vLat, lng: vLng, dNorth, dEast };
-    }
-
-    function updateVirtualInfo(realLat = lastKnownLat, realLng = lastKnownLng) {
-      const baseText = `${virtualLabel}（${virtualAnchorLat.toFixed(5)}, ${virtualAnchorLng.toFixed(5)}）`;
-      if (!virtualEnabled) {
-        virtualInfoEl.textContent = `仮想現在地：オフ ／ 基準：${baseText}`;
-        return;
-      }
-      if (realLat === null || realLng === null) {
-        virtualInfoEl.textContent = `仮想現在地：${baseText}（実GPS待ち）`;
-        return;
-      }
-      const vPos = computeVirtualPosition(realLat, realLng);
-      if (!vPos) return;
-      const ns = vPos.dNorth >= 0 ? `北${Math.round(vPos.dNorth)}m` : `南${Math.round(Math.abs(vPos.dNorth))}m`;
-      const ew = vPos.dEast >= 0 ? `東${Math.round(vPos.dEast)}m` : `西${Math.round(Math.abs(vPos.dEast))}m`;
-      virtualInfoEl.textContent =
-        `仮想現在地：${vPos.lat.toFixed(5)}, ${vPos.lng.toFixed(5)}（${virtualLabel}基準から ${ns} / ${ew}）`;
-      recordVirtualMapPosition(vPos.lat, vPos.lng);
-    }
-
-    async function runVirtualSearchAndStack(vLat, vLng, epoch = sessionEpoch) {
-      if (!virtualEnabled || isStopped || epoch !== sessionEpoch) return;
-      if (isVirtualChecking) return;
-      if (virtualAnchorLat !== null && virtualAnchorLng !== null) {
-        const driftMeters = getDistanceMeters(virtualAnchorLat, virtualAnchorLng, vLat, vLng);
-        if (driftMeters > VIRTUAL_MAX_DRIFT_METERS) {
-          addLog(`バーチャル検索スキップ：仮想基準点から約${Math.round(driftMeters / 1000)}km離れています`);
-          return;
-        }
-      }
-      isVirtualChecking = true;
-
-      try {
-        const placeEntries = [];
-        const osmEntries = [];
-        const wikiFacilityEntries = [];
-        const announcedTitles = new Set();
-
-        let foundPlaceNames = [];
-        let cityWardName = "";
-        try {
-          const geoInfo = await fetchReverseGeocode(vLat, vLng);
-          foundPlaceNames = geoInfo.placeCandidates;
-          cityWardName = geoInfo.cityWard;
-        } catch (_) {}
-
-        const contextPlaces = [...new Set([...foundPlaceNames, cityWardName].filter(Boolean))];
-        const rawPlaceCandidates = [];
-        for (const placeName of foundPlaceNames.slice(0, 3)) {
-          const results = await searchWikiByExactOrPrefixName(placeName);
-          for (const item of results.slice(0, 2)) {
-            rawPlaceCandidates.push({ placeName, item });
-          }
-        }
-
-        let placeMetaMap = new Map();
-        if (rawPlaceCandidates.length > 0) {
-          try {
-            placeMetaMap = await fetchWikiMetaMap(rawPlaceCandidates.map((c) => c.item.pageid));
-          } catch (_) {}
-        }
-
-        for (const { placeName, item } of rawPlaceCandidates) {
-          const key = `vwiki-${item.pageid}`;
-          if (spokenKeysInSession.has(key) || announcedTitles.has(item.title)) continue;
-          const meta = placeMetaMap.get(String(item.pageid));
-          const evalResult = evaluatePlaceRelevance(item, placeName, meta, contextPlaces, vLat, vLng);
-          if (evalResult.action !== "keep") continue;
-          if (typeof evalResult.distKm === "number" && evalResult.distKm > 25) continue;
-          announcedTitles.add(item.title);
-          placeEntries.push({
-            key,
-            source: "wiki",
-            pageid: item.pageid,
-            title: `[仮想] ${item.title}`,
-            role: "virtual",
-            kind: "仮想:地名",
-            introPrefix: `もし${virtualLabel}から同じだけ歩いていたら、${placeName}のあたりです。`
-          });
-        }
-
-        try {
-          const osmData = await fetchNearbyOsmData(vLat, vLng);
-          const skippedVirtualOsm = [];
-          for (const spot of osmData.spots.slice(0, 6)) {
-            if (typeof spot.dist === "number" && spot.dist > VIRTUAL_OSM_MAX_DIST_METERS) {
-              skippedVirtualOsm.push(
-                `${spot.title}（約${(spot.dist / 1000).toFixed(1)}km）`
-              );
-              continue;
-            }
-            if (osmEntries.length >= 3) continue;
-            const key = `vosm-${spot.key}`;
-            if (spokenKeysInSession.has(key) || announcedTitles.has(spot.title)) continue;
-            announcedTitles.add(spot.title);
-            osmEntries.push({
-              key,
-              source: "osm",
-              spot: { ...spot, title: `${spot.title}` },
-              role: "virtual",
-              title: `[仮想] ${spot.title}`,
-              kind: `仮想:OSM:${spot.categoryLabel}`
-            });
-          }
-          if (skippedVirtualOsm.length > 0) {
-            addLog(`仮想OSM除外（上限${Math.round(VIRTUAL_OSM_MAX_DIST_METERS / 1000)}km）：${skippedVirtualOsm.join("、")}`);
-          }
-        } catch (_) {}
-
-        try {
-          const spotItems = await fetchNearbyWikiSpots(vLat, vLng);
-          const anchorLat = virtualAnchorLat ?? vLat;
-          const anchorLng = virtualAnchorLng ?? vLng;
-          const skippedVirtualWiki = [];
-
-          const sortedSpots = spotItems
-            .map((item) => ({
-              ...item,
-              actualDist: getDistanceMeters(vLat, vLng, item.lat, item.lon),
-              anchorDist: getDistanceMeters(anchorLat, anchorLng, item.lat, item.lon)
-            }))
-            .sort((a, b) => a.actualDist - b.actualDist);
-
-          for (const spot of sortedSpots) {
-            if (spot.actualDist > SPOT_SEARCH_RADIUS_METERS) {
-              skippedVirtualWiki.push(
-                `${spot.title}（現在地から約${Math.round(spot.actualDist)}m）`
-              );
-              continue;
-            }
-            if (spot.anchorDist > VIRTUAL_WIKI_MAX_ANCHOR_DIST_METERS) {
-              skippedVirtualWiki.push(
-                `${spot.title}（基準から約${(spot.anchorDist / 1000).toFixed(1)}km）`
-              );
-              continue;
-            }
-
-            const key = `vwiki-${spot.pageid}`;
-            if (spokenKeysInSession.has(key) || announcedTitles.has(spot.title)) continue;
-            announcedTitles.add(spot.title);
-            const distRounded = Math.round(spot.actualDist);
-            wikiFacilityEntries.push({
-              key,
-              source: "wiki",
-              pageid: spot.pageid,
-              title: `[仮想] ${spot.title}`,
-              role: "virtual",
-              kind: "仮想:Wiki施設",
-              introPrefix: `もし${virtualLabel}側なら、約${distRounded}メートル先に${spot.title}があります。`
-            });
-          }
-
-          if (skippedVirtualWiki.length > 0) {
-            addLog(`仮想Wiki除外（二重距離チェック）：${skippedVirtualWiki.join("、")}`);
-          }
-        } catch (err) {
-          addLog(`仮想Wiki施設検索スキップ（${err.message}）`);
-        }
-
-        const virtualPlaceShown = Math.min(placeEntries.length, 2);
-        const virtualRoadCount = 0;
-        const virtualRelatedCount = 0;
-        const virtualOsmShown = Math.min(osmEntries.length, 2);
-        const virtualWikiShown = Math.min(wikiFacilityEntries.length, 2);
-        const virtualTriviaCount = 0;
-        const vPlaceText = foundPlaceNames.length > 0 ? foundPlaceNames.join(" → ") : "なし";
-        if (virtualPlaceInfoEl) {
-          virtualPlaceInfoEl.textContent =
-            `地名（広→狭）：${vPlaceText}（${virtualPlaceShown}件） ／ 道：${virtualRoadCount}件 ／ 関連：${virtualRelatedCount}件 ／ OSM：${virtualOsmShown}件 ／ Wiki施設：${virtualWikiShown}件 ／ 雑学:${virtualTriviaCount}件`;
-        }
-
-        const virtualBatch = [
-          ...placeEntries.slice(0, 2),
-          ...osmEntries.slice(0, 2),
-          ...wikiFacilityEntries.slice(0, 2)
-        ];
-        if (virtualBatch.length > 0 && !isStopped && epoch === sessionEpoch) {
-          const existing = [...speechStack];
-          const reversed = [...virtualBatch].reverse();
-          speechStack = [];
-          for (const entry of reversed) {
-            if (spokenKeysInSession.has(entry.key)) continue;
-            speechStack.push(entry);
-          }
-          for (const item of existing) {
-            if (!speechStack.some((v) => v.key === item.key)) {
-              speechStack.push(item);
-            }
-          }
-          updateStackInfo();
-          addLog(
-            `バーチャル散歩反映（${virtualLabel}）：地名${placeEntries.length}件・OSM${osmEntries.length}件・Wiki${wikiFacilityEntries.length}件`
-          );
-        }
-
-        const currentArea = pickCurrentAreaLabel(foundPlaceNames);
-        if (currentArea && currentArea !== virtualLastAnnouncedArea) {
-          virtualLastAnnouncedArea = currentArea;
-          addLog(`バーチャルエリア：${virtualLabel}側で ${currentArea} 付近を通過`);
-        }
-        if (cityWardName && cityWardName !== virtualLastAnnouncedCityWard) {
-          virtualLastAnnouncedCityWard = cityWardName;
-        }
-        try {
-          const elev = await fetchGsiElevation(vLat, vLng);
-          if (elev !== null) {
-            if (virtualLastElevationMeters === null) {
-              virtualLastElevationMeters = elev;
-              virtualLastElevationLat = vLat;
-              virtualLastElevationLng = vLng;
-            } else {
-              const moved = getDistanceMeters(virtualLastElevationLat, virtualLastElevationLng, vLat, vLng);
-              const delta = elev - virtualLastElevationMeters;
-              if (moved >= 60 && Math.abs(delta) >= ELEVATION_ANNOUNCE_DELTA_METERS) {
-                virtualLastElevationMeters = elev;
-                virtualLastElevationLat = vLat;
-                virtualLastElevationLng = vLng;
-                addLog(`バーチャル地形（${virtualLabel}）：約${Math.round(elev)}m（${delta > 0 ? "上り" : "下り"}${Math.round(Math.abs(delta))}m）`);
-              }
-            }
-          }
-        } catch (_) {}
-
-        if (!isStopped && epoch === sessionEpoch) {
-          if (hasAnnouncedSearchingInBatch && !isSpeaking && !window.speechSynthesis?.speaking) {
-            hasAnnouncedSearchingInBatch = false;
-          }
-          consumeNextSpeech(epoch);
-        }
-      } finally {
-        if (epoch === sessionEpoch) {
-          isVirtualChecking = false;
-        }
-      }
-    }
-
-    async function runSearchAndStack(lat, lng, epoch = sessionEpoch) {
-      if (isStopped || epoch !== sessionEpoch) return;
-      if (isChecking) return;
-      isChecking = true;
-
-      const currentlySpeaking = isSpeaking || Boolean(window.speechSynthesis?.speaking);
-      if (
-        !currentlySpeaking &&
-        speechStack.length === 0 &&
-        !hasAnnouncedSearchingInBatch
-      ) {
-        hasAnnouncedSearchingInBatch = true;
-        speakText("周辺の情報を検索中です。", "検索中", "", { autoContinue: false, epoch });
-      }
-
-      try {
-        const placeEntries = [];
-        const roadEntries = [];
-        const relatedEntries = [];
-        const osmEntries = [];
-        const wikiFacilityEntries = [];
-        const announcedTitles = new Set();
-
-        let foundPlaceNames = [];
-        let cityWardName = "";
-        let addressRoadName = "";
-        try {
-          const geoInfo = await fetchReverseGeocode(lat, lng);
-          foundPlaceNames = geoInfo.placeCandidates;
-          cityWardName = geoInfo.cityWard;
-          addressRoadName = geoInfo.roadName;
-        } catch (err) {
-          addLog(`逆ジオコーディングスキップ（${err.message}）`);
-        }
-
-        const triviaEntries = [];
-        const contextPlaces = [...new Set([...foundPlaceNames, cityWardName].filter(Boolean))];
-        const rawPlaceCandidates = [];
-
-        for (const placeName of foundPlaceNames) {
-          const results = await searchWikiByExactOrPrefixName(placeName);
-          for (const item of results) {
-            rawPlaceCandidates.push({ placeName, item });
-          }
-        }
-
-        let placeMetaMap = new Map();
-        if (rawPlaceCandidates.length > 0) {
-          try {
-            placeMetaMap = await fetchWikiMetaMap(rawPlaceCandidates.map((c) => c.item.pageid));
-          } catch (err) {
-            addLog(`地名メタ取得スキップ（${err.message}）`);
-          }
-        }
-
-        let droppedDisambigCount = 0;
-        for (const { placeName, item } of rawPlaceCandidates) {
-          const key = `wiki-${item.pageid}`;
-          if (spokenKeysInSession.has(key) || announcedTitles.has(item.title)) continue;
-
-          const meta = placeMetaMap.get(String(item.pageid));
-          const evalResult = evaluatePlaceRelevance(item, placeName, meta, contextPlaces, lat, lng);
-          if (evalResult.action === "drop") {
-            droppedDisambigCount += 1;
-            continue;
-          }
-
-          announcedTitles.add(item.title);
-          if (evalResult.action === "trivia") {
-            const distNote =
-              typeof evalResult.distKm === "number"
-                ? `約${Math.round(evalResult.distKm)}キロ離れた場所にある`
-                : "全国にある同名の";
-            triviaEntries.push({
-              key,
-              source: "wiki",
-              pageid: item.pageid,
-              title: item.title,
-              kind: "雑学:同名地名",
-              introPrefix: `余談ですが、${distNote}話題として${item.title}をご紹介します。`
-            });
-          } else {
-            placeEntries.push({
-              key,
-              source: "wiki",
-              pageid: item.pageid,
-              title: item.title,
-              kind: "地名",
-              introPrefix: `エリアの案内として、${placeName}についてご紹介します。`
-            });
-          }
-        }
-
-        const rawPlaceRelatedCandidates = [];
-        for (const placeName of foundPlaceNames) {
-          for (const suffix of PLACE_RELATED_SUFFIXES.slice(0, 2)) {
-            const kw = `${placeName} ${suffix}`;
-            const relatedResults = await searchWikiByRelatedQuery(kw, 1);
-            for (const item of relatedResults) {
-              rawPlaceRelatedCandidates.push({ placeName, kw, item });
-            }
-          }
-        }
-
-        let placeRelatedMetaMap = new Map();
-        if (rawPlaceRelatedCandidates.length > 0) {
-          try {
-            placeRelatedMetaMap = await fetchWikiMetaMap(
-              rawPlaceRelatedCandidates.map((c) => c.item.pageid)
-            );
-          } catch (err) {
-            addLog(`地名関連メタ取得スキップ（${err.message}）`);
-          }
-        }
-
-        let droppedPlaceRelatedCount = 0;
-        let demotedPlaceRelatedCount = 0;
-        for (const { placeName, kw, item } of rawPlaceRelatedCandidates) {
-          const key = `wiki-${item.pageid}`;
-          if (spokenKeysInSession.has(key) || announcedTitles.has(item.title)) continue;
-
-          const meta = placeRelatedMetaMap.get(String(item.pageid));
-          const evalResult = evaluatePlaceRelevance(item, placeName, meta, contextPlaces, lat, lng);
-          if (evalResult.action === "drop") {
-            droppedDisambigCount += 1;
-            droppedPlaceRelatedCount += 1;
-            continue;
-          }
-
-          const titleMatchesContext =
-            item.title.includes(placeName) ||
-            contextPlaces.some((p) => p && item.title.includes(p));
-
-          announcedTitles.add(item.title);
-          if (evalResult.action !== "keep" || !titleMatchesContext) {
-            demotedPlaceRelatedCount += 1;
-            const distNote =
-              typeof evalResult.distKm === "number"
-                ? `約${Math.round(evalResult.distKm)}キロ離れた場所にある`
-                : "関連語にひっかかった";
-            triviaEntries.push({
-              key,
-              source: "wiki",
-              pageid: item.pageid,
-              title: item.title,
-              kind: "雑学:地名関連",
-              introPrefix: `余談ですが、${distNote}話題として${item.title}をご紹介します。`
-            });
-            continue;
-          }
-
-          relatedEntries.push({
-            key,
-            source: "wiki",
-            pageid: item.pageid,
-            title: item.title,
-            kind: `関連:${kw}`,
-            introPrefix: `${placeName}にまつわる話題として、${item.title}をご紹介します。`
-          });
-        }
-
-        const roadCandidates = [];
-        if (addressRoadName) {
-          roadCandidates.push({ name: addressRoadName, dist: 0 });
-        }
-        let osmSpots = [];
-
-        try {
-          const osmData = await fetchNearbyOsmData(lat, lng);
-          for (const r of osmData.roads) {
-            if (!roadCandidates.some((c) => c.name === r.name)) {
-              roadCandidates.push(r);
-            }
-          }
-          osmSpots = osmData.spots;
-        } catch (err) {
-          addLog(`OSM検索スキップ（${err.message}）`);
-        }
-
-        const rawRoadCandidates = [];
-        let droppedRoadNonMatchCount = 0;
-        for (const road of roadCandidates.slice(0, 6)) {
-          const results = await searchWikiByExactOrPrefixName(road.name);
-          for (const item of results) {
-            if (!isMatchedRoadTitle(item.title, road.name)) {
-              droppedRoadNonMatchCount += 1;
-              continue;
-            }
-            rawRoadCandidates.push({ road, item });
-          }
-        }
-
-        let roadMetaMap = new Map();
-        if (rawRoadCandidates.length > 0) {
-          try {
-            roadMetaMap = await fetchWikiMetaMap(rawRoadCandidates.map((c) => c.item.pageid));
-          } catch (err) {
-            addLog(`道路メタ取得スキップ（${err.message}）`);
-          }
-        }
-
-        for (const { road, item } of rawRoadCandidates) {
-          const key = `wiki-${item.pageid}`;
-          if (spokenKeysInSession.has(key) || announcedTitles.has(item.title)) continue;
-
-          const meta = roadMetaMap.get(String(item.pageid));
-          const evalResult = evaluatePlaceRelevance(item, road.name, meta, contextPlaces, lat, lng);
-          if (evalResult.action === "drop") {
-            droppedDisambigCount += 1;
-            continue;
-          }
-
-          announcedTitles.add(item.title);
-          if (evalResult.action === "trivia") {
-            const distNote =
-              typeof evalResult.distKm === "number"
-                ? `約${Math.round(evalResult.distKm)}キロ離れた場所にある`
-                : "全国にある同名の";
-            triviaEntries.push({
-              key,
-              source: "wiki",
-              pageid: item.pageid,
-              title: item.title,
-              kind: "雑学:同名道路",
-              introPrefix: `余談ですが、${distNote}話題として${item.title}をご紹介します。`
-            });
-          } else {
-            const distNote = road.dist > 10 ? `（約${Math.round(road.dist)}m先）` : "";
-            roadEntries.push({
-              key,
-              source: "wiki",
-              pageid: item.pageid,
-              title: item.title,
-              kind: "道・通り",
-              introPrefix: `近くを走る${road.name}${distNote}について、${item.title}をご紹介します。`
-            });
-          }
-        }
-
-        const rawRoadRelatedCandidates = [];
-        for (const road of roadCandidates.slice(0, 6)) {
-          if (roadCandidates.indexOf(road) < 2) {
-            const suffix = ROAD_RELATED_SUFFIXES[0];
-            const kw = `${road.name} ${suffix}`;
-            const relatedResults = await searchWikiByRelatedQuery(kw, 1);
-            for (const item of relatedResults) {
-              rawRoadRelatedCandidates.push({ road, kw, item });
-            }
-          }
-        }
-
-        let roadRelatedMetaMap = new Map();
-        if (rawRoadRelatedCandidates.length > 0) {
-          try {
-            roadRelatedMetaMap = await fetchWikiMetaMap(
-              rawRoadRelatedCandidates.map((c) => c.item.pageid)
-            );
-          } catch (err) {
-            addLog(`道路関連メタ取得スキップ（${err.message}）`);
-          }
-        }
-
-        let demotedRoadRelatedCount = 0;
-        for (const { road, kw, item } of rawRoadRelatedCandidates) {
-          const key = `wiki-${item.pageid}`;
-          if (spokenKeysInSession.has(key) || announcedTitles.has(item.title)) continue;
-
-          const meta = roadRelatedMetaMap.get(String(item.pageid));
-          const evalResult = evaluatePlaceRelevance(item, road.name, meta, contextPlaces, lat, lng);
-          if (evalResult.action === "drop") {
-            droppedDisambigCount += 1;
-            continue;
-          }
-
-          const titleMatchesContext =
-            item.title.includes(road.name) ||
-            contextPlaces.some((p) => p && item.title.includes(p));
-
-          announcedTitles.add(item.title);
-          if (evalResult.action === "trivia" || !titleMatchesContext) {
-            demotedRoadRelatedCount += 1;
-            const distNote =
-              typeof evalResult.distKm === "number"
-                ? `約${Math.round(evalResult.distKm)}キロ離れた場所にある`
-                : "関連語にひっかかった";
-            triviaEntries.push({
-              key,
-              source: "wiki",
-              pageid: item.pageid,
-              title: item.title,
-              kind: "雑学:道路関連",
-              introPrefix: `余談ですが、${distNote}話題として${item.title}をご紹介します。`
-            });
-          } else {
-            relatedEntries.push({
-              key,
-              source: "wiki",
-              pageid: item.pageid,
-              title: item.title,
-              kind: `関連:${kw}`,
-              introPrefix: `${road.name}の周辺や成り立ちに関わる話題として、${item.title}をご紹介します。`
-            });
-          }
-        }
-
-        for (const spot of osmSpots) {
-          if (spokenKeysInSession.has(spot.key) || announcedTitles.has(spot.title)) continue;
-          announcedTitles.add(spot.title);
-          osmEntries.push({
-            key: spot.key,
-            source: "osm",
-            spot,
-            title: spot.title,
-            kind: `OSM:${spot.categoryLabel}`
-          });
-        }
-
-        const spotItems = await fetchNearbyWikiSpots(lat, lng);
-        const sortedSpots = spotItems
-          .map((item) => ({
-            ...item,
-            actualDist: getDistanceMeters(lat, lng, item.lat, item.lon)
-          }))
-          .sort((a, b) => a.actualDist - b.actualDist);
-
-        for (const spot of sortedSpots) {
-          const key = `wiki-${spot.pageid}`;
-          if (spokenKeysInSession.has(key) || announcedTitles.has(spot.title)) continue;
-          announcedTitles.add(spot.title);
-          const distRounded = Math.round(spot.actualDist);
-          wikiFacilityEntries.push({
-            key,
-            source: "wiki",
-            pageid: spot.pageid,
-            title: spot.title,
-            kind: "Wiki施設",
-            introPrefix: `近くに${spot.title}があります。約${distRounded}メートル先です。`
-          });
-        }
-
-        const effectiveTriviaEntries = virtualEnabled ? [] : triviaEntries.slice(0, 4);
-        const orderedBatch = [
-          ...placeEntries,
-          ...roadEntries,
-          ...relatedEntries.slice(0, 6),
-          ...osmEntries,
-          ...wikiFacilityEntries,
-          ...effectiveTriviaEntries
-        ];
-        pushBatchToStackInPopOrder(orderedBatch);
-        if (orderedBatch.length > 0) {
-          hasAnnouncedSearchingInBatch = false;
-        }
-
-        const currentArea = pickCurrentAreaLabel(foundPlaceNames);
-        if (currentArea && currentArea !== lastAnnouncedArea) {
-          const prevArea = lastAnnouncedArea;
-          lastAnnouncedArea = currentArea;
-          const areaEntry = createAreaEntry(currentArea, foundPlaceNames);
-          speechStack = speechStack.filter((item) => item.key !== areaEntry.key);
-          speechStack.push(areaEntry);
-          updateStackInfo();
-          addLog(
-            prevArea
-              ? `エリア切替：${prevArea} → ${currentArea}に入りました`
-              : `エリア検出：${currentArea}に入りました`
-          );
-        }
-
-        if (cityWardName && cityWardName !== lastAnnouncedCityWard) {
-          const prevCityWard = lastAnnouncedCityWard;
-          lastAnnouncedCityWard = cityWardName;
-          try {
-            const { text: weatherText, fromCache } = await fetchWeatherSummary(cityWardName, lat, lng);
-            if (weatherText) {
-              const weatherEntry = {
-                key: `weather-${cityWardName}`,
-                source: "area",
-                title: `${cityWardName}の天気`,
-                kind: "天気",
-                directSpeechText: `${cityWardName}エリアの${weatherText}`
-              };
-              speechStack = speechStack.filter((item) => item.key !== weatherEntry.key);
-              speechStack.push(weatherEntry);
-              updateStackInfo();
-              addLog(
-                `天気案内（${prevCityWard ? `${prevCityWard}→` : ""}${cityWardName}${fromCache ? "・キャッシュ" : ""}）：${weatherText}`
-              );
-            }
-          } catch (err) {
-            addLog(`天気取得スキップ（${err.message}）`);
-          }
-        }
-
-        try {
-          const elev = await fetchGsiElevation(lat, lng);
-          if (elev !== null) {
-            if (lastElevationMeters === null) {
-              lastElevationMeters = elev;
-              lastElevationLat = lat;
-              lastElevationLng = lng;
-              addLog(`標高取得：約${Math.round(elev)}m（基準点として記録）`);
-            } else {
-              const movedFromElev =
-                lastElevationLat !== null && lastElevationLng !== null
-                  ? getDistanceMeters(lastElevationLat, lastElevationLng, lat, lng)
-                  : 0;
-              const delta = elev - lastElevationMeters;
-              if (movedFromElev >= 60 && Math.abs(delta) >= ELEVATION_ANNOUNCE_DELTA_METERS) {
-                const elevEntry = createElevationEntry(delta, elev);
-                speechStack = speechStack.filter((item) => item.key !== elevEntry.key);
-                speechStack.push(elevEntry);
-                updateStackInfo();
-                addLog(`地形案内：${elevEntry.directSpeechText}`);
-                lastElevationMeters = elev;
-                lastElevationLat = lat;
-                lastElevationLng = lng;
-              }
-            }
-          }
-        } catch (err) {
-          addLog(`標高取得スキップ（${err.message}）`);
-        }
-
-        const triviaShown = effectiveTriviaEntries.length;
-        const placeText = foundPlaceNames.length > 0 ? foundPlaceNames.join(" → ") : "なし";
-        placeInfoEl.textContent =
-          `地名（広→狭）：${placeText}（${placeEntries.length}件） ／ 道：${roadEntries.length}件 ／ 関連：${Math.min(relatedEntries.length, 6)}件 ／ OSM：${osmEntries.length}件 ／ Wiki施設：${wikiFacilityEntries.length}件 ／ 雑学:${triviaShown}件`;
-        addLog(
-          `再検索完了：地名${placeEntries.length}件・道${roadEntries.length}件・関連${Math.min(relatedEntries.length, 6)}件・OSM${osmEntries.length}件・Wiki施設${wikiFacilityEntries.length}件・雑学${triviaShown}件を反映（曖昧さ回避${droppedDisambigCount}件・道路不一致${droppedRoadNonMatchCount}件除外・地名関連雑学${demotedPlaceRelatedCount}件・道路関連雑学${demotedRoadRelatedCount}件${virtualEnabled && triviaEntries.length > 0 ? `・仮想ONのため雑学${triviaEntries.length}件スキップ` : ""}）`
-        );
-
-        if (virtualEnabled && !isStopped && epoch === sessionEpoch) {
-          if (realAnchorLat === null) {
-            realAnchorLat = lat;
-            realAnchorLng = lng;
-          }
-          const vPos = computeVirtualPosition(lat, lng);
-          if (vPos) {
-            updateVirtualInfo(lat, lng);
-            const vMoved =
-              virtualLastSearchLat === null ||
-              virtualLastSearchLng === null ||
-              getDistanceMeters(virtualLastSearchLat, virtualLastSearchLng, vPos.lat, vPos.lng) >= RE_SEARCH_MOVE_METERS;
-            const vDrift = getDistanceMeters(virtualAnchorLat, virtualAnchorLng, vPos.lat, vPos.lng);
-            if (vDrift > VIRTUAL_MAX_DRIFT_METERS) {
-              addLog(`バーチャル移動スキップ：基準点から約${Math.round(vDrift / 1000)}km乖離`);
-            } else if (vMoved) {
-              virtualLastSearchLat = vPos.lat;
-              virtualLastSearchLng = vPos.lng;
-              runVirtualSearchAndStack(vPos.lat, vPos.lng, epoch);
-            }
-          }
-        }
-
-        if (!isStopped && epoch === sessionEpoch) {
-          consumeNextSpeech(epoch);
-        }
-      } catch (err) {
-        if (!isStopped && epoch === sessionEpoch) {
-          addLog(`検索エラー：${err.message}`);
-        }
-      } finally {
-        if (epoch === sessionEpoch) {
-          isChecking = false;
-        }
-      }
-    }
-
-    sentenceCountSelectEl.addEventListener("change", () => {
-      addLog(`読み上げ分量を「${getSelectedSentenceLabel()}」に設定しました。`);
-    });
-
-    rateSelectEl.addEventListener("change", () => {
-      addLog(`読み上げ速度を「${getSelectedSpeechRate().toFixed(2)}x」に設定しました（次の発話から反映）。`);
-    });
-
-    distanceIntervalSelectEl.addEventListener("change", () => {
-      const interval = getDistanceIntervalMeters();
-      if (interval === 0) {
-        addLog("距離アナウンスをオフにしました。");
-        return;
-      }
-      nextDistanceMilestoneMeters =
-        Math.floor(totalWalkedMeters / interval) * interval + interval;
-      addLog(
-        `距離アナウンスを「${formatDistanceLabel(interval)}ごと」に設定しました（次の目安：約${formatDistanceLabel(nextDistanceMilestoneMeters)}）。`
-      );
-    });
-
-    spotRadiusSelectEl.addEventListener("change", () => {
-      const val = Number(spotRadiusSelectEl.value);
-      if (Number.isFinite(val) && val >= 100) {
-        SPOT_SEARCH_RADIUS_METERS = val;
-        addLog(`周辺検索半径を「${formatDistanceLabel(val)}」に設定しました。`);
-      }
-    });
-
-    reSearchMoveSelectEl.addEventListener("change", () => {
-      const val = Number(reSearchMoveSelectEl.value);
-      if (Number.isFinite(val) && val >= 50) {
-        RE_SEARCH_MOVE_METERS = val;
-        addLog(`再検索移動距離を「${formatDistanceLabel(val)}」に設定しました。`);
-      }
-    });
-
-    // 1枚地図（Leaflet）のレイヤー管理
-    let routeMap = null;
-    let mapBaseLayer = null;
-    let mapLayerMode = "both"; // "real" | "virtual" | "both"
-    let mapFollowEnabled = true;
-
-    const realLayerGroup = typeof L !== "undefined" ? L.layerGroup() : null;
-    const virtualLayerGroup = typeof L !== "undefined" ? L.layerGroup() : null;
-
-    const realTrackCoords = [];
-    const virtualTrackCoords = [];
-    let realPolyline = null;
-    let virtualPolyline = null;
-    let realStartMarker = null;
-    let realCurrentMarker = null;
-    let realRadiusCircle = null;
-    let virtualAnchorMarker = null;
-    let virtualCurrentMarker = null;
-    let virtualRadiusCircle = null;
-
-    const MAP_TILE_CONFIGS = {
-      gsi_pale: {
-        url: "https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png",
-        attribution: '&copy; <a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院</a>'
-      },
-      gsi_std: {
-        url: "https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png",
-        attribution: '&copy; <a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院</a>'
-      },
-      osm: {
-        url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-      }
-    };
-
-    function applyMapTile(tileKey = "osm") {
-      if (!routeMap || typeof L === "undefined") return;
-      const cfg = MAP_TILE_CONFIGS[tileKey] || MAP_TILE_CONFIGS.gsi_pale;
-      if (mapBaseLayer) {
-        routeMap.removeLayer(mapBaseLayer);
-      }
-      mapBaseLayer = L.tileLayer(cfg.url, {
-        maxZoom: 18,
-        attribution: cfg.attribution
-      }).addTo(routeMap);
-    }
-
-    function applyMapLayerMode(mode = mapLayerMode) {
-      mapLayerMode = mode;
-      const realBtn = document.getElementById("mapLayerRealBtn");
-      const virtBtn = document.getElementById("mapLayerVirtualBtn");
-      const bothBtn = document.getElementById("mapLayerBothBtn");
-      if (realBtn) realBtn.className = mode === "real" ? "" : "secondary";
-      if (virtBtn) virtBtn.className = mode === "virtual" ? "" : "secondary";
-      if (bothBtn) bothBtn.className = mode === "both" ? "" : "secondary";
-
-      if (!routeMap || !realLayerGroup || !virtualLayerGroup) return;
-      const showReal = mode === "real" || mode === "both";
-      const showVirtual = mode === "virtual" || mode === "both";
-
-      if (showReal && !routeMap.hasLayer(realLayerGroup)) {
-        realLayerGroup.addTo(routeMap);
-      } else if (!showReal && routeMap.hasLayer(realLayerGroup)) {
-        routeMap.removeLayer(realLayerGroup);
-      }
-
-      if (showVirtual && !routeMap.hasLayer(virtualLayerGroup)) {
-        virtualLayerGroup.addTo(routeMap);
-      } else if (!showVirtual && routeMap.hasLayer(virtualLayerGroup)) {
-        routeMap.removeLayer(virtualLayerGroup);
-      }
-    }
-
-    function updateMapSummary() {
-      const el = document.getElementById("mapSummary");
-      if (!el) return;
-      el.textContent =
-        `現実：${realTrackCoords.length}点（${Math.round(totalWalkedMeters)}m）／ 仮想：${virtualTrackCoords.length}点（${virtualLabel}）`;
-    }
-
-    function initRouteMap() {
-      const container = document.getElementById("routeMap");
-      if (!container || typeof L === "undefined" || routeMap) return;
-
-      routeMap = L.map("routeMap", { zoomControl: true }).setView([35.681236, 139.767125], 15);
-      applyMapTile(document.getElementById("mapTileSelect")?.value || "osm");
-
-      realPolyline = L.polyline([], { color: "#2563eb", weight: 4 }).addTo(realLayerGroup);
-      virtualPolyline = L.polyline([], { color: "#d97706", weight: 4, dashArray: "6,6" }).addTo(virtualLayerGroup);
-
-      applyMapLayerMode(mapLayerMode);
-      updateMapSummary();
-    }
-
-    function recordRealMapPosition(lat, lng) {
-      if (!routeMap || typeof L === "undefined") return;
-      const pt = [lat, lng];
-      const prev = realTrackCoords[realTrackCoords.length - 1];
-      if (!prev || getDistanceMeters(prev[0], prev[1], lat, lng) >= 2) {
-        realTrackCoords.push(pt);
-        realPolyline.setLatLngs(realTrackCoords);
-      }
-
-      if (!realStartMarker) {
-        realStartMarker = L.circleMarker(pt, { radius: 7, color: "#059669", fillColor: "#10b981", fillOpacity: 0.9 })
-          .bindTooltip("現実スタート")
-          .addTo(realLayerGroup);
-      }
-      if (!realCurrentMarker) {
-        realCurrentMarker = L.circleMarker(pt, { radius: 8, color: "#1d4ed8", fillColor: "#3b82f6", fillOpacity: 0.95 })
-          .bindTooltip("現実現在地")
-          .addTo(realLayerGroup);
-      } else {
-        realCurrentMarker.setLatLng(pt);
-      }
-
-      if (!realRadiusCircle) {
-        realRadiusCircle = L.circle(pt, { radius: SPOT_SEARCH_RADIUS_METERS, color: "#2563eb", weight: 1, fillOpacity: 0.06 })
-          .addTo(realLayerGroup);
-      } else {
-        realRadiusCircle.setLatLng(pt);
-        realRadiusCircle.setRadius(SPOT_SEARCH_RADIUS_METERS);
-      }
-
-      if (mapFollowEnabled && (mapLayerMode === "real" || mapLayerMode === "both")) {
-        routeMap.panTo(pt, { animate: true });
-      }
-      updateMapSummary();
-    }
-
-    function recordVirtualMapPosition(vLat, vLng) {
-      if (!routeMap || typeof L === "undefined") return;
-      const pt = [vLat, vLng];
-      const prev = virtualTrackCoords[virtualTrackCoords.length - 1];
-      if (!prev || getDistanceMeters(prev[0], prev[1], vLat, vLng) >= 2) {
-        virtualTrackCoords.push(pt);
-        virtualPolyline.setLatLngs(virtualTrackCoords);
-      }
-
-      if (virtualAnchorLat !== null && virtualAnchorLng !== null) {
-        const anchorPt = [virtualAnchorLat, virtualAnchorLng];
-        if (!virtualAnchorMarker) {
-          virtualAnchorMarker = L.circleMarker(anchorPt, { radius: 7, color: "#b45309", fillColor: "#fbbf24", fillOpacity: 0.9 })
-            .bindTooltip(`仮想基準（${virtualLabel}）`)
-            .addTo(virtualLayerGroup);
-        } else {
-          virtualAnchorMarker.setLatLng(anchorPt);
-          virtualAnchorMarker.setTooltipContent(`仮想基準（${virtualLabel}）`);
-        }
-      }
-
-      if (!virtualCurrentMarker) {
-        virtualCurrentMarker = L.circleMarker(pt, { radius: 8, color: "#c2410c", fillColor: "#f97316", fillOpacity: 0.95 })
-          .bindTooltip(`仮想現在地（${virtualLabel}）`)
-          .addTo(virtualLayerGroup);
-      } else {
-        virtualCurrentMarker.setLatLng(pt);
-        virtualCurrentMarker.setTooltipContent(`仮想現在地（${virtualLabel}）`);
-      }
-
-      if (!virtualRadiusCircle) {
-        virtualRadiusCircle = L.circle(pt, { radius: SPOT_SEARCH_RADIUS_METERS, color: "#d97706", weight: 1, dashArray: "4,4", fillOpacity: 0.06 })
-          .addTo(virtualLayerGroup);
-      } else {
-        virtualRadiusCircle.setLatLng(pt);
-        virtualRadiusCircle.setRadius(SPOT_SEARCH_RADIUS_METERS);
-      }
-
-      if (mapFollowEnabled && mapLayerMode === "virtual") {
-        routeMap.panTo(pt, { animate: true });
-      }
-      updateMapSummary();
-    }
-
-    function resetRouteMapTracks(keepVirtualAnchor = true) {
-      realTrackCoords.length = 0;
-      virtualTrackCoords.length = 0;
-      if (realPolyline) realPolyline.setLatLngs([]);
-      if (virtualPolyline) virtualPolyline.setLatLngs([]);
-      if (realStartMarker && realLayerGroup) {
-        realLayerGroup.removeLayer(realStartMarker);
-        realStartMarker = null;
-      }
-      if (realCurrentMarker && realLayerGroup) {
-        realLayerGroup.removeLayer(realCurrentMarker);
-        realCurrentMarker = null;
-      }
-      if (realRadiusCircle && realLayerGroup) {
-        realLayerGroup.removeLayer(realRadiusCircle);
-        realRadiusCircle = null;
-      }
-      if (virtualCurrentMarker && virtualLayerGroup) {
-        virtualLayerGroup.removeLayer(virtualCurrentMarker);
-        virtualCurrentMarker = null;
-      }
-      if (virtualRadiusCircle && virtualLayerGroup) {
-        virtualLayerGroup.removeLayer(virtualRadiusCircle);
-        virtualRadiusCircle = null;
-      }
-      if (!keepVirtualAnchor && virtualAnchorMarker && virtualLayerGroup) {
-        virtualLayerGroup.removeLayer(virtualAnchorMarker);
-        virtualAnchorMarker = null;
-      }
-      updateMapSummary();
-    }
-
-    function handlePosition(pos) {
-      const { latitude, longitude, accuracy } = pos.coords;
-      const prevLat = lastKnownLat;
-      const prevLng = lastKnownLng;
-
-      lastKnownLat = latitude;
-      lastKnownLng = longitude;
-      coordsEl.textContent =
-        `現在地：${latitude.toFixed(6)}, ${longitude.toFixed(6)}（精度 約${Math.round(accuracy)}m）`;
-      recordRealMapPosition(latitude, longitude);
-      updateVirtualInfo(latitude, longitude);
-
-      if (prevLat !== null && prevLng !== null) {
-        const stepMeters = getDistanceMeters(prevLat, prevLng, latitude, longitude);
-        const maxPlausibleStep = Number.isFinite(accuracy) ? Math.max(80, accuracy * 2.5) : 120;
-        if (stepMeters >= 3 && stepMeters <= maxPlausibleStep) {
-          totalWalkedMeters += stepMeters;
-        }
-      }
-
-      const interval = getDistanceIntervalMeters();
-      if (interval > 0 && totalWalkedMeters >= nextDistanceMilestoneMeters) {
-        const announcedMilestone = nextDistanceMilestoneMeters;
-        while (totalWalkedMeters >= nextDistanceMilestoneMeters) {
-          nextDistanceMilestoneMeters += interval;
-        }
-        const distEntry = createDistanceEntry(announcedMilestone);
-        speechStack = speechStack.filter((item) => item.key !== distEntry.key);
-        speechStack.push(distEntry);
-        updateStackInfo();
-        addLog(`距離アナウンス：${distEntry.directSpeechText}（累計 約${Math.round(totalWalkedMeters)}m）`);
-        if (!isPaused && !isSpeaking && !window.speechSynthesis?.speaking) {
-          consumeNextSpeech(sessionEpoch);
-        }
-      }
-
-      const movedEnough =
-        lastSearchLat === null ||
-        lastSearchLng === null ||
-        getDistanceMeters(lastSearchLat, lastSearchLng, latitude, longitude) >= RE_SEARCH_MOVE_METERS;
-
-      if (movedEnough) {
-        lastSearchLat = latitude;
-        lastSearchLng = longitude;
-        runSearchAndStack(latitude, longitude, sessionEpoch);
-      }
-    }
-
-    function handleError(err) {
-      addLog(`位置情報エラー：${err.message}（コード: ${err.code}）`);
-    }
-
-    document.getElementById("startBtn").addEventListener("click", () => {
-      if (!("geolocation" in navigator)) {
-        statusEl.textContent = "状態：位置情報に未対応のブラウザです";
-        return;
-      }
-      if (watchId !== null) return;
-
-      sessionEpoch += 1;
-      const activeEpoch = sessionEpoch;
-      isStopped = false;
-      isPaused = false;
-      pausedSpeechPayload = null;
-      updatePauseButtonLabel();
-      isChecking = false;
-      cancelSpeechSynthesis(false);
-
-      spokenKeysInSession.clear();
-      speechStack = [];
-      resetRouteMapTracks(true);
-      skipRequested = false;
-      lastSearchLat = null;
-      lastSearchLng = null;
-      lastKnownLat = null;
-      lastKnownLng = null;
-      lastAnnouncedArea = null;
-      lastAnnouncedCityWard = null;
-      lastElevationMeters = null;
-      lastElevationLat = null;
-      lastElevationLng = null;
-      realAnchorLat = null;
-      realAnchorLng = null;
-      virtualLastSearchLat = null;
-      virtualLastSearchLng = null;
-      virtualLastAnnouncedArea = null;
-      virtualLastAnnouncedCityWard = null;
-      virtualLastElevationMeters = null;
-      virtualLastElevationLat = null;
-      virtualLastElevationLng = null;
-      updateVirtualInfo(null, null);
-      totalWalkedMeters = 0;
-      nextDistanceMilestoneMeters = getDistanceIntervalMeters() || 500;
-      lastDistanceAnchorLat = null;
-      lastDistanceAnchorLng = null;
-      updateStackInfo();
-
-      watchId = navigator.geolocation.watchPosition(handlePosition, handleError, {
-        enableHighAccuracy: true,
-        maximumAge: 5000,
-        timeout: 15000
-      });
-      hasAnnouncedSearchingInBatch = false;
-
-      statusEl.textContent = "状態：案内中（全機能統合ガイド）";
-      addLog("ガイドを開始しました（今回のセッションの案内履歴をリセット）。");
-
-      speakText("音声ガイドを開始します。", "ガイド開始", "", { autoContinue: false, epoch: activeEpoch });
-
-      wakeLockWanted = true;
-      requestScreenWakeLock("start");
-    });
-
-    pauseBtnEl.addEventListener("click", () => {
-      if (!("speechSynthesis" in window)) {
-        addLog("このブラウザは音声読み上げに未対応です。");
-        return;
-      }
-
-      if (!isPaused) {
-        isPaused = true;
-        updatePauseButtonLabel();
-        try {
-          if (window.speechSynthesis.speaking && typeof window.speechSynthesis.pause === "function") {
-            window.speechSynthesis.pause();
-          }
-        } catch (_) {}
-        if (watchId !== null) {
-          statusEl.textContent = "状態：一時停止中（GPS監視は継続）";
-        }
-        addLog("読み上げを一時停止しました（スタック・履歴・GPSは保持）。");
-      } else {
-        isPaused = false;
-        updatePauseButtonLabel();
-        if (watchId !== null) {
-          statusEl.textContent = "状態：案内中（全機能統合ガイド）";
-        }
-        addLog("読み上げを再開します。");
-
-        let resumedNative = false;
-        try {
-          if (window.speechSynthesis.paused && typeof window.speechSynthesis.resume === "function") {
-            window.speechSynthesis.resume();
-            resumedNative = true;
-          }
-        } catch (_) {}
-
-        setTimeout(() => {
-          if (isStopped || isPaused) return;
-          if (!resumedNative && !window.speechSynthesis.speaking && !isSpeaking) {
-            if (pausedSpeechPayload && pausedSpeechPayload.epoch === sessionEpoch) {
-              const payload = pausedSpeechPayload;
-              pausedSpeechPayload = null;
-              speakText(payload.text, payload.title, payload.sourceUrl, payload.options);
-              return;
-            }
-            consumeNextSpeech(sessionEpoch);
-          }
-        }, 120);
-      }
-    });
-
-    document.getElementById("stopBtn").addEventListener("click", () => {
-      sessionEpoch += 1;
-      isStopped = true;
-      isPaused = false;
-      pausedSpeechPayload = null;
-      updatePauseButtonLabel();
-      isChecking = false;
-      skipRequested = false;
-      speechStack = [];
-      updateStackInfo();
-
-      if (watchId !== null) {
-        navigator.geolocation.clearWatch(watchId);
-        watchId = null;
-      }
-      cancelSpeechSynthesis(false);
-      releaseScreenWakeLock(true);
-      statusEl.textContent = "状態：停止中";
-      addLog("ガイドを停止しました。");
-    });
-
-    document.getElementById("resetBtn").addEventListener("click", () => {
-      spokenKeysInSession.clear();
-      speechStack = [];
-      lastSearchLat = null;
-      lastSearchLng = null;
-      lastAnnouncedArea = null;
-      lastAnnouncedCityWard = null;
-      lastElevationMeters = null;
-      lastElevationLat = null;
-      lastElevationLng = null;
-      totalWalkedMeters = 0;
-      nextDistanceMilestoneMeters = getDistanceIntervalMeters() || 500;
-      lastDistanceAnchorLat = null;
-      lastDistanceAnchorLng = null;
-      hasAnnouncedSearchingInBatch = false;
-      updateStackInfo();
-      addLog("スタックと案内履歴をリセットしました。");
-    });
-
-    document.getElementById("retryBtn").addEventListener("click", () => {
-      if (lastKnownLat === null || lastKnownLng === null) {
-        addLog("再検索できません：まだ現在地が取得できていません。");
-        return;
-      }
-      if (isChecking) {
-        addLog("現在すでに検索中です。完了後に再度お試しください。");
-        return;
-      }
-      lastSearchLat = lastKnownLat;
-      lastSearchLng = lastKnownLng;
-      addLog(`手動再検索を実行します（履歴${spokenKeysInSession.size}件は保持）。`);
-      if (isStopped) {
-        sessionEpoch += 1;
-        isStopped = false;
-      }
-      cancelSpeechSynthesis(false);
-      hasAnnouncedSearchingInBatch = true;
-      speakText("周辺の情報を検索中です。", "検索中", "", { autoContinue: false, epoch: sessionEpoch });
-      runSearchAndStack(lastKnownLat, lastKnownLng, sessionEpoch);
-    });
-
-    document.getElementById("skipBtn").addEventListener("click", () => {
-      if (!("speechSynthesis" in window)) {
-        addLog("このブラウザは音声読み上げに未対応です。");
-        return;
-      }
-
-      const wasSpeaking = isSpeaking || window.speechSynthesis.speaking;
-      if (wasSpeaking) {
-        skipRequested = true;
-        isSpeaking = false;
-        window.speechSynthesis.cancel();
-        addLog("現在の読み上げをスキップして次へ送ります。");
-      } else if (speechStack.length === 0) {
-        addLog("スキップできる待機テーマがありません。");
-        return;
-      } else {
-        addLog("次の待機テーマへ進みます。");
-      }
-
-      const activeEpoch = sessionEpoch;
-      setTimeout(() => {
-        if (!isStopped && activeEpoch === sessionEpoch) {
-          consumeNextSpeech(activeEpoch);
-        }
-      }, 80);
-    });
-
-    document.getElementById("downloadMdBtn").addEventListener("click", () => {
-      if (logEl.querySelectorAll(".log-line").length === 0) {
-        addLog("保存できるログがまだありません。");
-        return;
-      }
-
-      const markdown = buildLogMarkdown();
-      const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `walk-guide-log-${formatFileStamp()}.md`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-
-      addLog("Markdownログをダウンロードしました。");
-    });
-
-    document.getElementById("copyLogBtn").addEventListener("click", async () => {
-      if (logEl.querySelectorAll(".log-line").length === 0) {
-        addLog("コピーできるログがまだありません。");
-        return;
-      }
-
-      const markdown = buildLogMarkdown();
-      try {
-        if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(markdown);
-        } else {
-          const ta = document.createElement("textarea");
-          ta.value = markdown;
-          ta.style.position = "fixed";
-          ta.style.opacity = "0";
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand("copy");
-          ta.remove();
-        }
-        addLog("ログをMarkdown形式でクリップボードにコピーしました。");
-      } catch (err) {
-        addLog(`ログのコピーに失敗しました（${err.message}）。`);
-      }
-    });
-
-    virtualPresetSelectEl.addEventListener("change", () => {
-      const key = virtualPresetSelectEl.value;
-      const preset = VIRTUAL_PRESETS[key];
-      if (preset) {
-        virtualLabel = preset.label;
-        virtualAnchorLat = preset.lat;
-        virtualAnchorLng = preset.lng;
-        virtualCoordsInputEl.value = `${preset.lat}, ${preset.lng}`;
-        virtualLastSearchLat = null;
-        virtualLastSearchLng = null;
-        virtualLastAnnouncedArea = null;
-        virtualLastAnnouncedCityWard = null;
-        virtualLastElevationMeters = null;
-        updateVirtualInfo();
-        addLog(`仮想プリセットを「${preset.label}」に設定しました。`);
-      }
-    });
-
-    virtualEnabledCheckboxEl.addEventListener("change", () => {
-      virtualEnabled = virtualEnabledCheckboxEl.checked;
-      if (virtualEnabled && lastKnownLat !== null && lastKnownLng !== null && realAnchorLat === null) {
-        realAnchorLat = lastKnownLat;
-        realAnchorLng = lastKnownLng;
-      }
-      updateVirtualInfo();
-      addLog(virtualEnabled ? `バーチャル散歩を有効化しました（基準：${virtualLabel}）。` : "バーチャル散歩を無効化しました。");
-    });
-
-    document.getElementById("setVirtualAnchorBtn").addEventListener("click", () => {
-      const parsed = parseLatLngInput(virtualCoordsInputEl.value);
-      if (!parsed) {
-        addLog("仮想開始地点の形式が正しくありません（「緯度, 経度」で入力してください）。");
-        return;
-      }
-      const presetKey = virtualPresetSelectEl.value;
-      virtualLabel = VIRTUAL_PRESETS[presetKey] &&
-        Math.abs(VIRTUAL_PRESETS[presetKey].lat - parsed.lat) < 1e-6 &&
-        Math.abs(VIRTUAL_PRESETS[presetKey].lng - parsed.lng) < 1e-6
-        ? VIRTUAL_PRESETS[presetKey].label
-        : "カスタム地点";
-      virtualAnchorLat = parsed.lat;
-      virtualAnchorLng = parsed.lng;
-      realAnchorLat = lastKnownLat;
-      realAnchorLng = lastKnownLng;
-      virtualLastSearchLat = null;
-      virtualLastSearchLng = null;
-      virtualLastAnnouncedArea = null;
-      virtualLastAnnouncedCityWard = null;
-      virtualLastElevationMeters = null;
-      virtualEnabled = true;
-      virtualEnabledCheckboxEl.checked = true;
-      updateVirtualInfo();
-      addLog(
-        `仮想開始地点を登録しました（${virtualLabel}：${parsed.lat.toFixed(5)}, ${parsed.lng.toFixed(5)}／実基準：${realAnchorLat !== null ? `${realAnchorLat.toFixed(5)}, ${realAnchorLng.toFixed(5)}` : "GPS待ち"}）。`
-      );
-    });
-
-    document.getElementById("virtualSearchNowBtn").addEventListener("click", () => {
-      const parsed = parseLatLngInput(virtualCoordsInputEl.value);
-      if (!parsed) {
-        addLog("仮想座標の形式が正しくありません。");
-        return;
-      }
-      virtualAnchorLat = parsed.lat;
-      virtualAnchorLng = parsed.lng;
-      virtualEnabled = true;
-      virtualEnabledCheckboxEl.checked = true;
-      if (isStopped) {
-        sessionEpoch += 1;
-        isStopped = false;
-      }
-      const vPos = computeVirtualPosition(lastKnownLat ?? parsed.lat, lastKnownLng ?? parsed.lng) || {
-        lat: parsed.lat,
-        lng: parsed.lng
-      };
-      updateVirtualInfo();
-      addLog(`仮想地点（${virtualLabel}）で即座に検索します。`);
-      runVirtualSearchAndStack(vPos.lat, vPos.lng, sessionEpoch);
-    });
-
-    realVoiceSelectEl.addEventListener("change", () => {
-      realVoiceName = realVoiceSelectEl.value;
-      addLog(`実ルート音声を「${realVoiceName || "自動（女性寄り優先）"}」に設定しました。`);
-    });
-
-    virtualVoiceSelectEl.addEventListener("change", () => {
-      virtualVoiceName = virtualVoiceSelectEl.value;
-      addLog(`仮想ルート音声を「${virtualVoiceName || "自動（男性寄り優先）"}」に設定しました。`);
-    });
-
-    document.getElementById("testVoicesBtn").addEventListener("click", () => {
-      const wasStopped = isStopped;
-      isStopped = false;
-      const prevEpoch = sessionEpoch;
-      sessionEpoch += 1;
-      const testEpoch = sessionEpoch;
-      cancelSpeechSynthesis(false);
-
-      const uReal = new SpeechSynthesisUtterance("こちらは実際の散歩ルートの案内です。");
-      uReal.lang = "ja-JP";
-      uReal.rate = getSelectedSpeechRate();
-      const vReal = pickVoiceForRole("real", realVoiceName);
-      if (vReal) uReal.voice = vReal;
-      uReal.pitch = 1.05;
-
-      const uVirt = new SpeechSynthesisUtterance(`こちらはバーチャル散歩、${virtualLabel}側の案内です。`);
-      uVirt.lang = "ja-JP";
-      uVirt.rate = getSelectedSpeechRate();
-      const vVirt = pickVoiceForRole("virtual", virtualVoiceName);
-      if (vVirt) uVirt.voice = vVirt;
-      uVirt.pitch = 0.85;
-
-      currentUtterance = uReal;
-      uReal.onend = () => {
-        if (testEpoch !== sessionEpoch) return;
-        currentUtterance = uVirt;
-        uVirt.onend = () => {
-          currentUtterance = null;
-          isSpeaking = false;
-          isStopped = wasStopped;
-        };
-        window.speechSynthesis.speak(uVirt);
-      };
-      addLog(`声色テスト：実=${vReal?.name || "既定"} / 仮想=${vVirt?.name || "既定"}`);
-      window.speechSynthesis.speak(uReal);
-    });
-
-    if ("speechSynthesis" in window) {
-      populateVoiceSelects();
-      if (typeof window.speechSynthesis.addEventListener === "function") {
-        window.speechSynthesis.addEventListener("voiceschanged", populateVoiceSelects);
-      }
-    }
-
-    document.getElementById("mapLayerRealBtn")?.addEventListener("click", () => applyMapLayerMode("real"));
-    document.getElementById("mapLayerVirtualBtn")?.addEventListener("click", () => applyMapLayerMode("virtual"));
-    document.getElementById("mapLayerBothBtn")?.addEventListener("click", () => applyMapLayerMode("both"));
-    document.getElementById("mapTileSelect")?.addEventListener("change", (e) => applyMapTile(e.target.value));
-    document.getElementById("mapFollowCheckbox")?.addEventListener("change", (e) => {
-      mapFollowEnabled = Boolean(e.target.checked);
-    });
-    document.getElementById("mapFitBtn")?.addEventListener("click", () => {
-      if (!routeMap || typeof L === "undefined") return;
-      const pts = [];
-      if (mapLayerMode === "real" || mapLayerMode === "both") pts.push(...realTrackCoords);
-      if (mapLayerMode === "virtual" || mapLayerMode === "both") {
-        pts.push(...virtualTrackCoords);
-        if (virtualAnchorLat !== null && virtualAnchorLng !== null) {
-          pts.push([virtualAnchorLat, virtualAnchorLng]);
-        }
-      }
-      if (pts.length > 0) {
-        routeMap.fitBounds(L.latLngBounds(pts), { padding: [24, 24], maxZoom: 16 });
-      }
-    });
-
-    initRouteMap();
-    updateVirtualInfo();
-  </script>
+ const cacheKey = buildOsmCacheKey(lat, lng);
+ const cached = osmCache.get(cacheKey);
+ if (cached && Date.now() - cached.fetchedAt < OSM_CACHE_TTL_MS) {
+ addLog(`OSMキャッシュ利用（${cacheKey}・残り${Math.ceil((OSM_CACHE_TTL_MS - (Date.now() - cached.fetchedAt)) / 1000)}秒）`);
+ return cached.data;
+ }
+
+ let data;
+ try {
+ data = await queryOverpass(query);
+ } catch (err) {
+ if (cached) {
+ addLog(`Overpass失敗のため期限切れOSMキャッシュへフォールバック（${err.message}）`);
+ return cached.data;
+ }
+ throw err;
+ }
+ const elements = data?.elements || [];
+
+ const roadMap = new Map();
+ const spots = [];
+
+ for (const el of elements) {
+ const tags = el?.tags || {};
+ const name = typeof tags.name === "string" ? tags.name.trim() : "";
+ if (!name) continue;
+
+ const spotLat = el.center?.lat ?? el.lat;
+ const spotLng = el.center?.lon ?? el.lon;
+ if (typeof spotLat !== "number" || typeof spotLng !== "number") continue;
+
+ const dist = getDistanceMeters(lat, lng, spotLat, spotLng);
+
+
+
+ const categoryLabel = classifyOsmSpot(tags);
+ if (categoryLabel !== "スポット") {
+ const note =
+ typeof tags.description === "string"
+ ? tags.description.trim()
+ : typeof tags["name:ja"] === "string" && tags["name:ja"].trim() !== name
+ ? tags["name:ja"].trim()
+ : "";
+
+ spots.push({
+ key: `osm-${el.type}-${el.id}`,
+ title: name,
+ categoryLabel,
+ dist,
+ note
+ });
+ }
+ }
+
+ const roads = [...roadMap.values()].sort((a, b) => a.dist - b.dist);
+
+ const seenTitles = new Set();
+ const uniqueSpots = [];
+ for (const s of spots.sort((a, b) => a.dist - b.dist)) {
+ const dedupeKey = `${s.title}_${Math.round(s.dist / 20)}`;
+ if (seenTitles.has(dedupeKey)) continue;
+ seenTitles.add(dedupeKey);
+ uniqueSpots.push(s);
+ }
+
+ const result = { roads, spots: uniqueSpots };
+ osmCache.set(cacheKey, { fetchedAt: Date.now(), data: result });
+ return result;
+ }
+
+ // 地名・道路名タイトルとして妥当か判定（完全一致または前方一致）
+ function isMatchedNameTitle(title, targetName) {
+ if (!title || !targetName) return false;
+ return title === targetName || title.startsWith(targetName);
+ }
+
+ // 道路名向け：完全一致、または「通り・街道・道路・線・坂・橋・バイパス」を含む記事のみ許可
+ function isMatchedRoadTitle(title, targetName) {
+ if (!title || !targetName) return false;
+ if (title === targetName) return true;
+ const roadSuffixPattern = /(通り|街道|道路|線|坂|橋|バイパス)$/;
+ return roadSuffixPattern.test(title) && (title.startsWith(targetName) || title.includes(targetName));
+ }
+
+ // 地名・道路名でWikipedia記事を検索（一致・前方一致する記事のみ採用）
+ async function searchWikiByExactOrPrefixName(targetName) {
+ const params = new URLSearchParams({
+ action: "query",
+ list: "search",
+ srsearch: `"${targetName}"`,
+ srlimit: "10",
+ format: "json",
+ origin: "*"
+ });
+
+ const url = `https://ja.wikipedia.org/w/api.php?${params.toString()}`;
+ const res = await fetch(url);
+ if (!res.ok) throw new Error(`名称検索 HTTP ${res.status}`);
+ const data = await res.json();
+ const rawResults = data?.query?.search || [];
+
+ return rawResults.filter((item) => isMatchedNameTitle(item.title, targetName));
+ }
+
+ // 検索候補の pageid 群から座標と曖昧さ回避フラグをまとめて取得
+ async function fetchWikiMetaMap(pageids) {
+ const uniqueIds = [...new Set(pageids.map(String))].slice(0, 30);
+ if (uniqueIds.length === 0) return new Map();
+
+ const params = new URLSearchParams({
+ action: "query",
+ prop: "coordinates|pageprops",
+ ppprop: "disambiguation",
+ pageids: uniqueIds.join("|"),
+ format: "json",
+ origin: "*"
+ });
+
+ const url = `https://ja.wikipedia.org/w/api.php?${params.toString()}`;
+ const res = await fetch(url);
+ if (!res.ok) throw new Error(`メタ取得 HTTP ${res.status}`);
+ const data = await res.json();
+ const pages = data?.query?.pages || {};
+
+ const metaMap = new Map();
+ for (const [id, page] of Object.entries(pages)) {
+ const coord = page?.coordinates?.[0];
+ metaMap.set(String(id), {
+ isDisambiguation: Boolean(page?.pageprops && "disambiguation" in page.pageprops),
+ lat: typeof coord?.lat === "number" ? coord.lat : null,
+ lon: typeof coord?.lon === "number" ? coord.lon : null
+ });
+ }
+ return metaMap;
+ }
+
+ function evaluatePlaceRelevance(item, targetName, meta, contextPlaces, lat, lng) {
+ if (meta?.isDisambiguation) {
+ return { action: "drop", reason: "曖昧さ回避" };
+ }
+
+ const snippet = (item.snippet || "").replace(/<[^>]+>/g, "");
+ const hasContextHit = contextPlaces.some(
+ (p) => p && (item.title.includes(p) || snippet.includes(p))
+ );
+
+ if (meta && typeof meta.lat === "number" && typeof meta.lon === "number") {
+ const distKm = getDistanceMeters(lat, lng, meta.lat, meta.lon) / 1000;
+ if (distKm > 80) {
+ return { action: "trivia", relevance: "low", distKm };
+ }
+ if (distKm <= 25 || hasContextHit) {
+ return { action: "keep", relevance: "high", distKm };
+ }
+ return { action: "trivia", relevance: "medium", distKm };
+ }
+
+ if (hasContextHit) {
+ return { action: "keep", relevance: "medium", distKm: null };
+ }
+ return { action: "trivia", relevance: "low", distKm: null };
+ }
+
+ // 関連キーワード（例：「〇〇町 歴史」「〇〇通り 街道」）でWikipedia記事を検索
+ async function searchWikiByRelatedQuery(queryKeyword, limit = 2) {
+ const params = new URLSearchParams({
+ action: "query",
+ list: "search",
+ srsearch: queryKeyword,
+ srlimit: String(limit),
+ format: "json",
+ origin: "*"
+ });
+
+ const url = `https://ja.wikipedia.org/w/api.php?${params.toString()}`;
+ const res = await fetch(url);
+ if (!res.ok) throw new Error(`関連検索 HTTP ${res.status}`);
+ const data = await res.json();
+ return data?.query?.search || [];
+ }
+
+ // Wikipedia 周辺座標検索（geosearch）
+ async function fetchNearbyWikiSpots(lat, lng) {
+ const params = new URLSearchParams({
+ action: "query",
+ list: "geosearch",
+ gscoord: `${lat}|${lng}`,
+ gsradius: String(SPOT_SEARCH_RADIUS_METERS),
+ gslimit: "10",
+ format: "json",
+ origin: "*"
+ });
+
+ const url = `https://ja.wikipedia.org/w/api.php?${params.toString()}`;
+ const res = await fetch(url);
+ if (!res.ok) throw new Error(`Wikipedia施設検索 HTTP ${res.status}`);
+ const data = await res.json();
+ return data?.query?.geosearch || [];
+ }
+
+ // Wikipedia 記事の概要を取得（文数指定モード用）
+ async function fetchWikiSummary(pageid) {
+ const params = new URLSearchParams({
+ action: "query",
+ prop: "extracts",
+ exintro: "1",
+ explaintext: "1",
+ pageids: String(pageid),
+ format: "json",
+ origin: "*"
+ });
+
+ const url = `https://ja.wikipedia.org/w/api.php?${params.toString()}`;
+ const res = await fetch(url);
+ if (!res.ok) throw new Error(`概要取得 HTTP ${res.status}`);
+ const data = await res.json();
+ const page = data?.query?.pages?.[String(pageid)];
+ return page?.extract || "";
+ }
+
+ // HTML抽出から「概要全文」と「続く内容（見出し＋本文）」を分離取得
+ async function fetchWikiRichExtract(pageid, maxChunks = 6, maxPerHeading = 2) {
+ const params = new URLSearchParams({
+ action: "query",
+ prop: "extracts",
+ redirects: "1",
+ pageids: String(pageid),
+ format: "json",
+ origin: "*"
+ });
+
+ const url = `https://ja.wikipedia.org/w/api.php?${params.toString()}`;
+ const res = await fetch(url);
+ if (!res.ok) throw new Error(`本文取得 HTTP ${res.status}`);
+ const data = await res.json();
+ const pages = data?.query?.pages || {};
+ const page = pages[String(pageid)] || Object.values(pages)[0];
+ const html = page?.extract || "";
+
+ if (!html) {
+ return { introText: "", continuationChunks: [] };
+ }
+
+ const doc = new DOMParser().parseFromString(html, "text/html");
+ const nodes = [...doc.body.querySelectorAll("h2, h3, p")];
+
+ const introParagraphs = [];
+ const continuationChunks = [];
+ const headingCounts = new Map();
+ let reachedHeading = false;
+ let currentHeading = "";
+
+ for (const el of nodes) {
+ const tag = el.tagName;
+ if (tag === "H2" || tag === "H3") {
+ reachedHeading = true;
+ currentHeading = (el.textContent || "").replace(/\[[^\]]*\]/g, "").trim();
+ if (/^(脚注|出典|参考文献|関連項目|外部リンク|ギャラリー)$/.test(currentHeading)) {
+ currentHeading = "__SKIP__";
+ }
+ continue;
+ }
+
+ if (tag === "P") {
+ if (el.closest("h2, h3")) continue;
+ const text = (el.textContent || "")
+ .replace(/\[[^\]]*\]/g, "")
+ .replace(/\s+/g, " ")
+ .trim();
+ if (!text) continue;
+
+ if (!reachedHeading) {
+ introParagraphs.push(text);
+ } else if (currentHeading !== "__SKIP__" && continuationChunks.length < maxChunks) {
+ const headingKey = currentHeading || "__NO_HEADING__";
+ const count = headingCounts.get(headingKey) || 0;
+ if (count >= maxPerHeading) continue;
+
+ headingCounts.set(headingKey, count + 1);
+ continuationChunks.push({
+ heading: currentHeading,
+ text
+ });
+ }
+ }
+ }
+
+ return {
+ introText: introParagraphs.join(" "),
+ continuationChunks
+ };
+ }
+
+ function parseLatLngInput(raw) {
+ if (!raw) return null;
+ const parts = raw.split(/[,、\s]+/).map((s) => s.trim()).filter(Boolean);
+ if (parts.length < 2) return null;
+ const lat = Number(parts[0]);
+ const lng = Number(parts[1]);
+ if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+ if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+ return { lat, lng };
+ }
+
+ function computeVirtualPosition(realLat, realLng) {
+ if (virtualAnchorLat === null || virtualAnchorLng === null) return null;
+ if (realAnchorLat === null || realAnchorLng === null) {
+ return { lat: virtualAnchorLat, lng: virtualAnchorLng, dNorth: 0, dEast: 0 };
+ }
+
+ const metersPerDegLat = 111320;
+ const metersPerDegLng = 111320 * Math.cos((realAnchorLat * Math.PI) / 180);
+ const dNorth = (realLat - realAnchorLat) * metersPerDegLat;
+ const dEast = (realLng - realAnchorLng) * metersPerDegLng;
+
+ const vMetersPerDegLng = 111320 * Math.cos((virtualAnchorLat * Math.PI) / 180);
+ const vLat = virtualAnchorLat + dNorth / metersPerDegLat;
+ const vLng = virtualAnchorLng + dEast / vMetersPerDegLng;
+
+ return { lat: vLat, lng: vLng, dNorth, dEast };
+ }
+
+ function updateVirtualInfo(realLat = lastKnownLat, realLng = lastKnownLng) {
+ const baseText = `${virtualLabel}（${virtualAnchorLat.toFixed(5)}, ${virtualAnchorLng.toFixed(5)}）`;
+ if (!virtualEnabled) {
+ virtualInfoEl.textContent = `仮想現在地：オフ ／ 基準：${baseText}`;
+ return;
+ }
+ if (realLat === null || realLng === null) {
+ virtualInfoEl.textContent = `仮想現在地：${baseText}（実GPS待ち）`;
+ return;
+ }
+ const vPos = computeVirtualPosition(realLat, realLng);
+ if (!vPos) return;
+ const ns = vPos.dNorth >= 0 ? `北${Math.round(vPos.dNorth)}m` : `南${Math.round(Math.abs(vPos.dNorth))}m`;
+ const ew = vPos.dEast >= 0 ? `東${Math.round(vPos.dEast)}m` : `西${Math.round(Math.abs(vPos.dEast))}m`;
+ virtualInfoEl.textContent =
+ `仮想現在地：${vPos.lat.toFixed(5)}, ${vPos.lng.toFixed(5)}（${virtualLabel}基準から ${ns} / ${ew}）`;
+ recordVirtualMapPosition(vPos.lat, vPos.lng);
+ }
+
+ async function runVirtualSearchAndStack(vLat, vLng, epoch = sessionEpoch) {
+ if (!virtualEnabled || isStopped || epoch !== sessionEpoch) return;
+ if (isVirtualChecking) return;
+ if (virtualAnchorLat !== null && virtualAnchorLng !== null) {
+ const driftMeters = getDistanceMeters(virtualAnchorLat, virtualAnchorLng, vLat, vLng);
+ if (driftMeters > VIRTUAL_MAX_DRIFT_METERS) {
+ addLog(`バーチャル検索スキップ：仮想基準点から約${Math.round(driftMeters / 1000)}km離れています`);
+ return;
+ }
+ }
+ isVirtualChecking = true;
+
+ try {
+ const placeEntries = [];
+ const osmEntries = [];
+ const wikiFacilityEntries = [];
+ const announcedTitles = new Set();
+
+ let foundPlaceNames = [];
+ let cityWardName = "";
+ try {
+ const geoInfo = await fetchReverseGeocode(vLat, vLng);
+ foundPlaceNames = geoInfo.placeCandidates;
+ cityWardName = geoInfo.cityWard;
+ } catch (_) {}
+
+ const contextPlaces = [...new Set([...foundPlaceNames, cityWardName].filter(Boolean))];
+ const rawPlaceCandidates = [];
+ for (const placeName of foundPlaceNames.slice(0, 3)) {
+ const results = await searchWikiByExactOrPrefixName(placeName);
+ for (const item of results.slice(0, 2)) {
+ rawPlaceCandidates.push({ placeName, item });
+ }
+ }
+
+ let placeMetaMap = new Map();
+ if (rawPlaceCandidates.length > 0) {
+ try {
+ placeMetaMap = await fetchWikiMetaMap(rawPlaceCandidates.map((c) => c.item.pageid));
+ } catch (_) {}
+ }
+
+ for (const { placeName, item } of rawPlaceCandidates) {
+ const key = `vwiki-${item.pageid}`;
+ if (spokenKeysInSession.has(key) || announcedTitles.has(item.title)) continue;
+ const meta = placeMetaMap.get(String(item.pageid));
+ const evalResult = evaluatePlaceRelevance(item, placeName, meta, contextPlaces, vLat, vLng);
+ if (evalResult.action !== "keep") continue;
+ if (typeof evalResult.distKm === "number" && evalResult.distKm > 25) continue;
+ announcedTitles.add(item.title);
+ placeEntries.push({
+ key,
+ source: "wiki",
+ pageid: item.pageid,
+ title: `[仮想] ${item.title}`,
+ role: "virtual",
+ kind: "仮想:地名",
+ introPrefix: `もし${virtualLabel}から同じだけ歩いていたら、${placeName}のあたりです。`
+ });
+ }
+
+ try {
+ const osmData = await fetchNearbyOsmData(vLat, vLng);
+ const skippedVirtualOsm = [];
+ for (const spot of osmData.spots.slice(0, 6)) {
+ if (typeof spot.dist === "number" && spot.dist > VIRTUAL_OSM_MAX_DIST_METERS) {
+ skippedVirtualOsm.push(
+ `${spot.title}（約${(spot.dist / 1000).toFixed(1)}km）`
+ );
+ continue;
+ }
+ if (osmEntries.length >= 3) continue;
+ const key = `vosm-${spot.key}`;
+ if (spokenKeysInSession.has(key) || announcedTitles.has(spot.title)) continue;
+ announcedTitles.add(spot.title);
+ osmEntries.push({
+ key,
+ source: "osm",
+ spot: { ...spot, title: `${spot.title}` },
+ role: "virtual",
+ title: `[仮想] ${spot.title}`,
+ kind: `仮想:OSM:${spot.categoryLabel}`
+ });
+ }
+ if (skippedVirtualOsm.length > 0) {
+ addLog(`仮想OSM除外（上限${Math.round(VIRTUAL_OSM_MAX_DIST_METERS / 1000)}km）：${skippedVirtualOsm.join("、")}`);
+ }
+ } catch (_) {}
+
+ try {
+ const spotItems = await fetchNearbyWikiSpots(vLat, vLng);
+ const anchorLat = virtualAnchorLat ?? vLat;
+ const anchorLng = virtualAnchorLng ?? vLng;
+ const skippedVirtualWiki = [];
+
+ const sortedSpots = spotItems
+ .map((item) => ({
+ ...item,
+ actualDist: getDistanceMeters(vLat, vLng, item.lat, item.lon),
+ anchorDist: getDistanceMeters(anchorLat, anchorLng, item.lat, item.lon)
+ }))
+ .sort((a, b) => a.actualDist - b.actualDist);
+
+ for (const spot of sortedSpots) {
+ if (spot.actualDist > SPOT_SEARCH_RADIUS_METERS) {
+ skippedVirtualWiki.push(
+ `${spot.title}（現在地から約${Math.round(spot.actualDist)}m）`
+ );
+ continue;
+ }
+ if (spot.anchorDist > VIRTUAL_WIKI_MAX_ANCHOR_DIST_METERS) {
+ skippedVirtualWiki.push(
+ `${spot.title}（基準から約${(spot.anchorDist / 1000).toFixed(1)}km）`
+ );
+ continue;
+ }
+
+ const key = `vwiki-${spot.pageid}`;
+ if (spokenKeysInSession.has(key) || announcedTitles.has(spot.title)) continue;
+ announcedTitles.add(spot.title);
+ const distRounded = Math.round(spot.actualDist);
+ wikiFacilityEntries.push({
+ key,
+ source: "wiki",
+ pageid: spot.pageid,
+ title: `[仮想] ${spot.title}`,
+ role: "virtual",
+ kind: "仮想:Wiki施設",
+ introPrefix: `もし${virtualLabel}側なら、約${distRounded}メートル先に${spot.title}があります。`
+ });
+ }
+
+ if (skippedVirtualWiki.length > 0) {
+ addLog(`仮想Wiki除外（二重距離チェック）：${skippedVirtualWiki.join("、")}`);
+ }
+ } catch (err) {
+ addLog(`仮想Wiki施設検索スキップ（${err.message}）`);
+ }
+
+ const virtualPlaceShown = Math.min(placeEntries.length, 2);
+ const virtualRoadCount = 0;
+ const virtualRelatedCount = 0;
+ const virtualOsmShown = Math.min(osmEntries.length, 2);
+ const virtualWikiShown = Math.min(wikiFacilityEntries.length, 2);
+ const virtualTriviaCount = 0;
+ const vPlaceText = foundPlaceNames.length > 0 ? foundPlaceNames.join(" → ") : "なし";
+ if (virtualPlaceInfoEl) {
+ virtualPlaceInfoEl.textContent =
+ `地名（広→狭）：${vPlaceText}（${virtualPlaceShown}件） ／ 道：${virtualRoadCount}件 ／ 関連：${virtualRelatedCount}件 ／ OSM：${virtualOsmShown}件 ／ Wiki施設：${virtualWikiShown}件 ／ 雑学:${virtualTriviaCount}件`;
+ }
+
+ const virtualBatch = [
+ ...placeEntries.slice(0, 2),
+ ...osmEntries.slice(0, 2),
+ ...wikiFacilityEntries.slice(0, 2)
+ ];
+ if (virtualBatch.length > 0 && !isStopped && epoch === sessionEpoch) {
+ // 実案内を先に読めるよう、スタックの下側（後からpopされる位置）へ差し込む
+ const existing = [...speechStack];
+ const reversed = [...virtualBatch].reverse();
+ speechStack = [];
+ for (const entry of reversed) {
+ if (spokenKeysInSession.has(entry.key)) continue;
+ speechStack.push(entry);
+ }
+ for (const item of existing) {
+ if (!speechStack.some((v) => v.key === item.key)) {
+ speechStack.push(item);
+ }
+ }
+ updateStackInfo();
+ addLog(
+ `バーチャル散歩反映（${virtualLabel}）：地名${placeEntries.length}件・OSM${osmEntries.length}件・Wiki${wikiFacilityEntries.length}件`
+ );
+ }
+
+ const currentArea = pickCurrentAreaLabel(foundPlaceNames);
+ if (currentArea && currentArea !== virtualLastAnnouncedArea) {
+ virtualLastAnnouncedArea = currentArea;
+ addLog(`バーチャルエリア：${virtualLabel}側で ${currentArea} 付近を通過`);
+ }
+ if (cityWardName && cityWardName !== virtualLastAnnouncedCityWard) {
+ virtualLastAnnouncedCityWard = cityWardName;
+ }
+ try {
+ const elev = await fetchGsiElevation(vLat, vLng);
+ if (elev !== null) {
+ if (virtualLastElevationMeters === null) {
+ virtualLastElevationMeters = elev;
+ virtualLastElevationLat = vLat;
+ virtualLastElevationLng = vLng;
+ } else {
+ const moved = getDistanceMeters(virtualLastElevationLat, virtualLastElevationLng, vLat, vLng);
+ const delta = elev - virtualLastElevationMeters;
+ if (moved >= 60 && Math.abs(delta) >= ELEVATION_ANNOUNCE_DELTA_METERS) {
+ virtualLastElevationMeters = elev;
+ virtualLastElevationLat = vLat;
+ virtualLastElevationLng = vLng;
+ addLog(`バーチャル地形（${virtualLabel}）：約${Math.round(elev)}m（${delta > 0 ? "上り" : "下り"}${Math.round(Math.abs(delta))}m）`);
+ }
+ }
+ }
+ } catch (_) {}
+
+ if (!isStopped && epoch === sessionEpoch) {
+ if (hasAnnouncedSearchingInBatch && !isSpeaking && !window.speechSynthesis?.speaking) {
+ hasAnnouncedSearchingInBatch = false;
+ }
+ consumeNextSpeech(epoch);
+ }
+ } finally {
+ if (epoch === sessionEpoch) {
+ isVirtualChecking = false;
+ }
+ }
+ }
+
+ async function runSearchAndStack(lat, lng, epoch = sessionEpoch) {
+ if (isStopped || epoch !== sessionEpoch) return;
+ if (isChecking) return;
+ isChecking = true;
+
+ const currentlySpeaking = isSpeaking || Boolean(window.speechSynthesis?.speaking);
+ if (
+ !currentlySpeaking &&
+ speechStack.length === 0 &&
+ !hasAnnouncedSearchingInBatch
+ ) {
+ hasAnnouncedSearchingInBatch = true;
+ speakText("周辺の情報を検索中です。", "検索中", "", { autoContinue: false, epoch });
+ }
+
+ try {
+ const placeEntries = [];
+ const roadEntries = [];
+ const relatedEntries = [];
+ const osmEntries = [];
+ const wikiFacilityEntries = [];
+ const announcedTitles = new Set();
+
+ // 1. 地名（広→狭）と直球検索
+ let foundPlaceNames = [];
+ let cityWardName = "";
+ let addressRoadName = "";
+ try {
+ const geoInfo = await fetchReverseGeocode(lat, lng);
+ foundPlaceNames = geoInfo.placeCandidates;
+ cityWardName = geoInfo.cityWard;
+ addressRoadName = geoInfo.roadName;
+ } catch (err) {
+ addLog(`逆ジオコーディングスキップ（${err.message}）`);
+ }
+
+ const triviaEntries = [];
+ const contextPlaces = [...new Set([...foundPlaceNames, cityWardName].filter(Boolean))];
+ const rawPlaceCandidates = [];
+
+ for (const placeName of foundPlaceNames) {
+ const results = await searchWikiByExactOrPrefixName(placeName);
+ for (const item of results) {
+ rawPlaceCandidates.push({ placeName, item });
+ }
+ }
+
+ let placeMetaMap = new Map();
+ if (rawPlaceCandidates.length > 0) {
+ try {
+ placeMetaMap = await fetchWikiMetaMap(rawPlaceCandidates.map((c) => c.item.pageid));
+ } catch (err) {
+ addLog(`地名メタ取得スキップ（${err.message}）`);
+ }
+ }
+
+ let droppedDisambigCount = 0;
+ for (const { placeName, item } of rawPlaceCandidates) {
+ const key = `wiki-${item.pageid}`;
+ if (spokenKeysInSession.has(key) || announcedTitles.has(item.title)) continue;
+
+ const meta = placeMetaMap.get(String(item.pageid));
+ const evalResult = evaluatePlaceRelevance(item, placeName, meta, contextPlaces, lat, lng);
+ if (evalResult.action === "drop") {
+ droppedDisambigCount += 1;
+ continue;
+ }
+
+ announcedTitles.add(item.title);
+ if (evalResult.action === "trivia") {
+ const distNote =
+ typeof evalResult.distKm === "number"
+ ? `約${Math.round(evalResult.distKm)}キロ離れた場所にある`
+ : "全国にある同名の";
+ triviaEntries.push({
+ key,
+ source: "wiki",
+ pageid: item.pageid,
+ title: item.title,
+ kind: "雑学:同名地名",
+ introPrefix: `余談ですが、${distNote}話題として${item.title}をご紹介します。`
+ });
+ } else {
+ placeEntries.push({
+ key,
+ source: "wiki",
+ pageid: item.pageid,
+ title: item.title,
+ kind: "地名",
+ introPrefix: `エリアの案内として、${placeName}についてご紹介します。`
+ });
+ }
+ }
+
+ const rawPlaceRelatedCandidates = [];
+ for (const placeName of foundPlaceNames) {
+ for (const suffix of PLACE_RELATED_SUFFIXES.slice(0, 2)) {
+ const kw = `${placeName} ${suffix}`;
+ const relatedResults = await searchWikiByRelatedQuery(kw, 1);
+ for (const item of relatedResults) {
+ rawPlaceRelatedCandidates.push({ placeName, kw, item });
+ }
+ }
+ }
+
+ let placeRelatedMetaMap = new Map();
+ if (rawPlaceRelatedCandidates.length > 0) {
+ try {
+ placeRelatedMetaMap = await fetchWikiMetaMap(
+ rawPlaceRelatedCandidates.map((c) => c.item.pageid)
+ );
+ } catch (err) {
+ addLog(`地名関連メタ取得スキップ（${err.message}）`);
+ }
+ }
+
+ let droppedPlaceRelatedCount = 0;
+ let demotedPlaceRelatedCount = 0;
+ for (const { placeName, kw, item } of rawPlaceRelatedCandidates) {
+ const key = `wiki-${item.pageid}`;
+ if (spokenKeysInSession.has(key) || announcedTitles.has(item.title)) continue;
+
+ const meta = placeRelatedMetaMap.get(String(item.pageid));
+ const evalResult = evaluatePlaceRelevance(item, placeName, meta, contextPlaces, lat, lng);
+ if (evalResult.action === "drop") {
+ droppedDisambigCount += 1;
+ droppedPlaceRelatedCount += 1;
+ continue;
+ }
+
+ const titleMatchesContext =
+ item.title.includes(placeName) ||
+ contextPlaces.some((p) => p && item.title.includes(p));
+
+ announcedTitles.add(item.title);
+ if (evalResult.action !== "keep" || !titleMatchesContext) {
+ demotedPlaceRelatedCount += 1;
+ const distNote =
+ typeof evalResult.distKm === "number"
+ ? `約${Math.round(evalResult.distKm)}キロ離れた場所にある`
+ : "関連語にひっかかった";
+ triviaEntries.push({
+ key,
+ source: "wiki",
+ pageid: item.pageid,
+ title: item.title,
+ kind: "雑学:地名関連",
+ introPrefix: `余談ですが、${distNote}話題として${item.title}をご紹介します。`
+ });
+ continue;
+ }
+
+ relatedEntries.push({
+ key,
+ source: "wiki",
+ pageid: item.pageid,
+ title: item.title,
+ kind: `関連:${kw}`,
+ introPrefix: `${placeName}にまつわる話題として、${item.title}をご紹介します。`
+ });
+ }
+
+ // 2 & 3. 道・通り と OSMスポットを1回のOverpassクエリで取得
+ const roadCandidates = [];
+ if (addressRoadName) {
+ roadCandidates.push({ name: addressRoadName, dist: 0 });
+ }
+ let osmSpots = [];
+
+ try {
+ const osmData = await fetchNearbyOsmData(lat, lng);
+ for (const r of osmData.roads) {
+ if (!roadCandidates.some((c) => c.name === r.name)) {
+ roadCandidates.push(r);
+ }
+ }
+ osmSpots = osmData.spots;
+ } catch (err) {
+ addLog(`OSM検索スキップ（${err.message}）`);
+ }
+
+ const rawRoadCandidates = [];
+ let droppedRoadNonMatchCount = 0;
+ for (const road of roadCandidates.slice(0, 6)) {
+ const results = await searchWikiByExactOrPrefixName(road.name);
+ for (const item of results) {
+ if (!isMatchedRoadTitle(item.title, road.name)) {
+ droppedRoadNonMatchCount += 1;
+ continue;
+ }
+ rawRoadCandidates.push({ road, item });
+ }
+ }
+
+ let roadMetaMap = new Map();
+ if (rawRoadCandidates.length > 0) {
+ try {
+ roadMetaMap = await fetchWikiMetaMap(rawRoadCandidates.map((c) => c.item.pageid));
+ } catch (err) {
+ addLog(`道路メタ取得スキップ（${err.message}）`);
+ }
+ }
+
+ for (const { road, item } of rawRoadCandidates) {
+ const key = `wiki-${item.pageid}`;
+ if (spokenKeysInSession.has(key) || announcedTitles.has(item.title)) continue;
+
+ const meta = roadMetaMap.get(String(item.pageid));
+ const evalResult = evaluatePlaceRelevance(item, road.name, meta, contextPlaces, lat, lng);
+ if (evalResult.action === "drop") {
+ droppedDisambigCount += 1;
+ continue;
+ }
+
+ announcedTitles.add(item.title);
+ if (evalResult.action === "trivia") {
+ const distNote =
+ typeof evalResult.distKm === "number"
+ ? `約${Math.round(evalResult.distKm)}キロ離れた場所にある`
+ : "全国にある同名の";
+ triviaEntries.push({
+ key,
+ source: "wiki",
+ pageid: item.pageid,
+ title: item.title,
+ kind: "雑学:同名道路",
+ introPrefix: `余談ですが、${distNote}話題として${item.title}をご紹介します。`
+ });
+ } else {
+ const distNote = road.dist > 10 ? `（約${Math.round(road.dist)}m先）` : "";
+ roadEntries.push({
+ key,
+ source: "wiki",
+ pageid: item.pageid,
+ title: item.title,
+ kind: "道・通り",
+ introPrefix: `近くを走る${road.name}${distNote}について、${item.title}をご紹介します。`
+ });
+ }
+ }
+
+ const rawRoadRelatedCandidates = [];
+ for (const road of roadCandidates.slice(0, 6)) {
+ if (roadCandidates.indexOf(road) < 2) {
+ const suffix = ROAD_RELATED_SUFFIXES[0];
+ const kw = `${road.name} ${suffix}`;
+ const relatedResults = await searchWikiByRelatedQuery(kw, 1);
+ for (const item of relatedResults) {
+ rawRoadRelatedCandidates.push({ road, kw, item });
+ }
+ }
+ }
+
+ let roadRelatedMetaMap = new Map();
+ if (rawRoadRelatedCandidates.length > 0) {
+ try {
+ roadRelatedMetaMap = await fetchWikiMetaMap(
+ rawRoadRelatedCandidates.map((c) => c.item.pageid)
+ );
+ } catch (err) {
+ addLog(`道路関連メタ取得スキップ（${err.message}）`);
+ }
+ }
+
+ let demotedRoadRelatedCount = 0;
+ for (const { road, kw, item } of rawRoadRelatedCandidates) {
+ const key = `wiki-${item.pageid}`;
+ if (spokenKeysInSession.has(key) || announcedTitles.has(item.title)) continue;
+
+ const meta = roadRelatedMetaMap.get(String(item.pageid));
+ const evalResult = evaluatePlaceRelevance(item, road.name, meta, contextPlaces, lat, lng);
+ if (evalResult.action === "drop") {
+ droppedDisambigCount += 1;
+ continue;
+ }
+
+ const titleMatchesContext =
+ item.title.includes(road.name) ||
+ contextPlaces.some((p) => p && item.title.includes(p));
+
+ announcedTitles.add(item.title);
+ if (evalResult.action === "trivia" || !titleMatchesContext) {
+ demotedRoadRelatedCount += 1;
+ const distNote =
+ typeof evalResult.distKm === "number"
+ ? `約${Math.round(evalResult.distKm)}キロ離れた場所にある`
+ : "関連語にひっかかった";
+ triviaEntries.push({
+ key,
+ source: "wiki",
+ pageid: item.pageid,
+ title: item.title,
+ kind: "雑学:道路関連",
+ introPrefix: `余談ですが、${distNote}話題として${item.title}をご紹介します。`
+ });
+ } else {
+ relatedEntries.push({
+ key,
+ source: "wiki",
+ pageid: item.pageid,
+ title: item.title,
+ kind: `関連:${kw}`,
+ introPrefix: `${road.name}の周辺や成り立ちに関わる話題として、${item.title}をご紹介します。`
+ });
+ }
+ }
+
+ for (const spot of osmSpots) {
+ if (spokenKeysInSession.has(spot.key) || announcedTitles.has(spot.title)) continue;
+ announcedTitles.add(spot.title);
+ osmEntries.push({
+ key: spot.key,
+ source: "osm",
+ spot,
+ title: spot.title,
+ kind: `OSM:${spot.categoryLabel}`
+ });
+ }
+
+ // 4. 周辺Wikipedia施設
+ const spotItems = await fetchNearbyWikiSpots(lat, lng);
+ const sortedSpots = spotItems
+ .map((item) => ({
+ ...item,
+ actualDist: getDistanceMeters(lat, lng, item.lat, item.lon)
+ }))
+ .sort((a, b) => a.actualDist - b.actualDist);
+
+ for (const spot of sortedSpots) {
+ const key = `wiki-${spot.pageid}`;
+ if (spokenKeysInSession.has(key) || announcedTitles.has(spot.title)) continue;
+ announcedTitles.add(spot.title);
+ const distRounded = Math.round(spot.actualDist);
+ wikiFacilityEntries.push({
+ key,
+ source: "wiki",
+ pageid: spot.pageid,
+ title: spot.title,
+ kind: "Wiki施設",
+ introPrefix: `近くに${spot.title}があります。約${distRounded}メートル先です。`
+ });
+ }
+
+ const effectiveTriviaEntries = virtualEnabled ? [] : triviaEntries.slice(0, 4);
+ const orderedBatch = [
+ ...placeEntries,
+ ...roadEntries,
+ ...relatedEntries.slice(0, 6),
+ ...osmEntries,
+ ...wikiFacilityEntries,
+ ...effectiveTriviaEntries
+ ];
+ pushBatchToStackInPopOrder(orderedBatch);
+ if (orderedBatch.length > 0) {
+ hasAnnouncedSearchingInBatch = false;
+ }
+
+ // 住所・町域が切り替わったら「〇〇に入りました」を最上位へ割り込ませる
+ const currentArea = pickCurrentAreaLabel(foundPlaceNames);
+ if (currentArea && currentArea !== lastAnnouncedArea) {
+ const prevArea = lastAnnouncedArea;
+ lastAnnouncedArea = currentArea;
+ const areaEntry = createAreaEntry(currentArea, foundPlaceNames);
+ speechStack = speechStack.filter((item) => item.key !== areaEntry.key);
+ speechStack.push(areaEntry);
+ updateStackInfo();
+ addLog(
+ prevArea
+ ? `エリア切替：${prevArea} → ${currentArea}に入りました`
+ : `エリア検出：${currentArea}に入りました`
+ );
+ }
+
+ // 市・区が切り替わったら、キャッシュ付きで今日の天気を1回だけ割り込ませる
+ if (cityWardName && cityWardName !== lastAnnouncedCityWard) {
+ const prevCityWard = lastAnnouncedCityWard;
+ lastAnnouncedCityWard = cityWardName;
+ try {
+ const { text: weatherText, fromCache } = await fetchWeatherSummary(cityWardName, lat, lng);
+ if (weatherText) {
+ const weatherEntry = {
+ key: `weather-${cityWardName}`,
+ source: "area",
+ title: `${cityWardName}の天気`,
+ kind: "天気",
+ directSpeechText: `${cityWardName}エリアの${weatherText}`
+ };
+ speechStack = speechStack.filter((item) => item.key !== weatherEntry.key);
+ speechStack.push(weatherEntry);
+ updateStackInfo();
+ addLog(
+ `天気案内（${prevCityWard ? `${prevCityWard}→` : ""}${cityWardName}${fromCache ? "・キャッシュ" : ""}）：${weatherText}`
+ );
+ }
+ } catch (err) {
+ addLog(`天気取得スキップ（${err.message}）`);
+ }
+ }
+
+ // 国土地理院の標高APIで高低差を検知したら地形コメントを割り込ませる
+ try {
+ const elev = await fetchGsiElevation(lat, lng);
+ if (elev !== null) {
+ if (lastElevationMeters === null) {
+ lastElevationMeters = elev;
+ lastElevationLat = lat;
+ lastElevationLng = lng;
+ addLog(`標高取得：約${Math.round(elev)}m（基準点として記録）`);
+ } else {
+ const movedFromElev =
+ lastElevationLat !== null && lastElevationLng !== null
+ ? getDistanceMeters(lastElevationLat, lastElevationLng, lat, lng)
+ : 0;
+ const delta = elev - lastElevationMeters;
+ if (movedFromElev >= 60 && Math.abs(delta) >= ELEVATION_ANNOUNCE_DELTA_METERS) {
+ const elevEntry = createElevationEntry(delta, elev);
+ speechStack = speechStack.filter((item) => item.key !== elevEntry.key);
+ speechStack.push(elevEntry);
+ updateStackInfo();
+ addLog(`地形案内：${elevEntry.directSpeechText}`);
+ lastElevationMeters = elev;
+ lastElevationLat = lat;
+ lastElevationLng = lng;
+ }
+ }
+ }
+ } catch (err) {
+ addLog(`標高取得スキップ（${err.message}）`);
+ }
+
+ const triviaShown = effectiveTriviaEntries.length;
+ const placeText = foundPlaceNames.length > 0 ? foundPlaceNames.join(" → ") : "なし";
+ placeInfoEl.textContent =
+ `地名（広→狭）：${placeText}（${placeEntries.length}件） ／ 道：${roadEntries.length}件 ／ 関連：${Math.min(relatedEntries.length, 6)}件 ／ OSM：${osmEntries.length}件 ／ Wiki施設：${wikiFacilityEntries.length}件 ／ 雑学:${triviaShown}件`;
+ addLog(
+ `再検索完了：地名${placeEntries.length}件・道${roadEntries.length}件・関連${Math.min(relatedEntries.length, 6)}件・OSM${osmEntries.length}件・Wiki施設${wikiFacilityEntries.length}件・雑学${triviaShown}件を反映（曖昧さ回避${droppedDisambigCount}件・道路不一致${droppedRoadNonMatchCount}件除外・地名関連雑学${demotedPlaceRelatedCount}件・道路関連雑学${demotedRoadRelatedCount}件${virtualEnabled && triviaEntries.length > 0 ? `・仮想ONのため雑学${triviaEntries.length}件スキップ` : ""}）`
+ );
+
+ if (virtualEnabled && !isStopped && epoch === sessionEpoch) {
+ if (realAnchorLat === null) {
+ realAnchorLat = lat;
+ realAnchorLng = lng;
+ }
+ const vPos = computeVirtualPosition(lat, lng);
+ if (vPos) {
+ updateVirtualInfo(lat, lng);
+ const vMoved =
+ virtualLastSearchLat === null ||
+ virtualLastSearchLng === null ||
+ getDistanceMeters(virtualLastSearchLat, virtualLastSearchLng, vPos.lat, vPos.lng) >= RE_SEARCH_MOVE_METERS;
+ const vDrift = getDistanceMeters(virtualAnchorLat, virtualAnchorLng, vPos.lat, vPos.lng);
+ if (vDrift > VIRTUAL_MAX_DRIFT_METERS) {
+ addLog(`バーチャル移動スキップ：基準点から約${Math.round(vDrift / 1000)}km乖離`);
+ } else if (vMoved) {
+ virtualLastSearchLat = vPos.lat;
+ virtualLastSearchLng = vPos.lng;
+ runVirtualSearchAndStack(vPos.lat, vPos.lng, epoch);
+ }
+ }
+ }
+
+ if (!isStopped && epoch === sessionEpoch) {
+ consumeNextSpeech(epoch);
+ }
+ } catch (err) {
+ if (!isStopped && epoch === sessionEpoch) {
+ addLog(`検索エラー：${err.message}`);
+ }
+ } finally {
+ if (epoch === sessionEpoch) {
+ isChecking = false;
+ }
+ }
+ }
+
+ sentenceCountSelectEl.addEventListener("change", () => {
+ addLog(`読み上げ分量を「${getSelectedSentenceLabel()}」に設定しました。`);
+ });
+
+ rateSelectEl.addEventListener("change", () => {
+ addLog(`読み上げ速度を「${getSelectedSpeechRate().toFixed(2)}x」に設定しました（次の発話から反映）。`);
+ });
+
+ distanceIntervalSelectEl.addEventListener("change", () => {
+ const interval = getDistanceIntervalMeters();
+ if (interval === 0) {
+ addLog("距離アナウンスをオフにしました。");
+ return;
+ }
+ nextDistanceMilestoneMeters =
+ Math.floor(totalWalkedMeters / interval) * interval + interval;
+ addLog(
+ `距離アナウンスを「${formatDistanceLabel(interval)}ごと」に設定しました（次の目安：約${formatDistanceLabel(nextDistanceMilestoneMeters)}）。`
+ );
+ });
+
+ spotRadiusSelectEl.addEventListener("change", () => {
+ const val = Number(spotRadiusSelectEl.value);
+ if (Number.isFinite(val) && val >= 100) {
+ SPOT_SEARCH_RADIUS_METERS = val;
+ addLog(`周辺検索半径を「${formatDistanceLabel(val)}」に設定しました。`);
+ }
+ });
+
+ reSearchMoveSelectEl.addEventListener("change", () => {
+ const val = Number(reSearchMoveSelectEl.value);
+ if (Number.isFinite(val) && val >= 50) {
+ RE_SEARCH_MOVE_METERS = val;
+ addLog(`再検索移動距離を「${formatDistanceLabel(val)}」に設定しました。`);
+ }
+ });
+
+ // 1枚地図（Leaflet）のレイヤー管理
+ let routeMap = null;
+ let mapBaseLayer = null;
+ let mapLayerMode = "both"; // "real" | "virtual" | "both"
+ let mapFollowEnabled = true;
+
+ const realLayerGroup = typeof L !== "undefined" ? L.layerGroup() : null;
+ const virtualLayerGroup = typeof L !== "undefined" ? L.layerGroup() : null;
+
+ const realTrackCoords = [];
+ const virtualTrackCoords = [];
+ let realPolyline = null;
+ let virtualPolyline = null;
+ let realStartMarker = null;
+ let realCurrentMarker = null;
+ let realRadiusCircle = null;
+ let virtualAnchorMarker = null;
+ let virtualCurrentMarker = null;
+ let virtualRadiusCircle = null;
+
+ const MAP_TILE_CONFIGS = {
+ gsi_pale: {
+ url: "https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png",
+ attribution: '&copy; <a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院</a>'
+ },
+ gsi_std: {
+ url: "https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png",
+ attribution: '&copy; <a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院</a>'
+ },
+ osm: {
+ url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+ attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+ }
+ };
+
+ function applyMapTile(tileKey = "osm") {
+ if (!routeMap || typeof L === "undefined") return;
+ const cfg = MAP_TILE_CONFIGS[tileKey] || MAP_TILE_CONFIGS.gsi_pale;
+ if (mapBaseLayer) {
+ routeMap.removeLayer(mapBaseLayer);
+ }
+ mapBaseLayer = L.tileLayer(cfg.url, {
+ maxZoom: 18,
+ attribution: cfg.attribution
+ }).addTo(routeMap);
+ }
+
+ function applyMapLayerMode(mode = mapLayerMode) {
+ mapLayerMode = mode;
+ const realBtn = document.getElementById("mapLayerRealBtn");
+ const virtBtn = document.getElementById("mapLayerVirtualBtn");
+ const bothBtn = document.getElementById("mapLayerBothBtn");
+ if (realBtn) realBtn.className = mode === "real" ? "" : "secondary";
+ if (virtBtn) virtBtn.className = mode === "virtual" ? "" : "secondary";
+ if (bothBtn) bothBtn.className = mode === "both" ? "" : "secondary";
+
+ if (!routeMap || !realLayerGroup || !virtualLayerGroup) return;
+ const showReal = mode === "real" || mode === "both";
+ const showVirtual = mode === "virtual" || mode === "both";
+
+ if (showReal && !routeMap.hasLayer(realLayerGroup)) {
+ realLayerGroup.addTo(routeMap);
+ } else if (!showReal && routeMap.hasLayer(realLayerGroup)) {
+ routeMap.removeLayer(realLayerGroup);
+ }
+
+ if (showVirtual && !routeMap.hasLayer(virtualLayerGroup)) {
+ virtualLayerGroup.addTo(routeMap);
+ } else if (!showVirtual && routeMap.hasLayer(virtualLayerGroup)) {
+ routeMap.removeLayer(virtualLayerGroup);
+ }
+ }
+
+ function updateMapSummary() {
+ const el = document.getElementById("mapSummary");
+ if (!el) return;
+ el.textContent =
+ `現実：${realTrackCoords.length}点（${Math.round(totalWalkedMeters)}m）／ 仮想：${virtualTrackCoords.length}点（${virtualLabel}）`;
+ }
+
+ function initRouteMap() {
+ const container = document.getElementById("routeMap");
+ if (!container || typeof L === "undefined" || routeMap) return;
+
+ routeMap = L.map("routeMap", { zoomControl: true }).setView([35.681236, 139.767125], 15);
+ applyMapTile(document.getElementById("mapTileSelect")?.value || "osm");
+
+ realPolyline = L.polyline([], { color: "#2563eb", weight: 4 }).addTo(realLayerGroup);
+ virtualPolyline = L.polyline([], { color: "#d97706", weight: 4, dashArray: "6,6" }).addTo(virtualLayerGroup);
+
+ applyMapLayerMode(mapLayerMode);
+ updateMapSummary();
+ }
+
+ function recordRealMapPosition(lat, lng) {
+ if (!routeMap || typeof L === "undefined") return;
+ const pt = [lat, lng];
+ const prev = realTrackCoords[realTrackCoords.length - 1];
+ if (!prev || getDistanceMeters(prev[0], prev[1], lat, lng) >= 2) {
+ realTrackCoords.push(pt);
+ realPolyline.setLatLngs(realTrackCoords);
+ }
+
+ if (!realStartMarker) {
+ realStartMarker = L.circleMarker(pt, { radius: 7, color: "#059669", fillColor: "#10b981", fillOpacity: 0.9 })
+ .bindTooltip("現実スタート")
+ .addTo(realLayerGroup);
+ }
+ if (!realCurrentMarker) {
+ realCurrentMarker = L.circleMarker(pt, { radius: 8, color: "#1d4ed8", fillColor: "#3b82f6", fillOpacity: 0.95 })
+ .bindTooltip("現実現在地")
+ .addTo(realLayerGroup);
+ } else {
+ realCurrentMarker.setLatLng(pt);
+ }
+
+ if (!realRadiusCircle) {
+ realRadiusCircle = L.circle(pt, { radius: SPOT_SEARCH_RADIUS_METERS, color: "#2563eb", weight: 1, fillOpacity: 0.06 })
+ .addTo(realLayerGroup);
+ } else {
+ realRadiusCircle.setLatLng(pt);
+ realRadiusCircle.setRadius(SPOT_SEARCH_RADIUS_METERS);
+ }
+
+ if (mapFollowEnabled && (mapLayerMode === "real" || mapLayerMode === "both")) {
+ routeMap.panTo(pt, { animate: true });
+ }
+ updateMapSummary();
+ }
+
+ function recordVirtualMapPosition(vLat, vLng) {
+ if (!routeMap || typeof L === "undefined") return;
+ const pt = [vLat, vLng];
+ const prev = virtualTrackCoords[virtualTrackCoords.length - 1];
+ if (!prev || getDistanceMeters(prev[0], prev[1], vLat, vLng) >= 2) {
+ virtualTrackCoords.push(pt);
+ virtualPolyline.setLatLngs(virtualTrackCoords);
+ }
+
+ if (virtualAnchorLat !== null && virtualAnchorLng !== null) {
+ const anchorPt = [virtualAnchorLat, virtualAnchorLng];
+ if (!virtualAnchorMarker) {
+ virtualAnchorMarker = L.circleMarker(anchorPt, { radius: 7, color: "#b45309", fillColor: "#fbbf24", fillOpacity: 0.9 })
+ .bindTooltip(`仮想基準（${virtualLabel}）`)
+ .addTo(virtualLayerGroup);
+ } else {
+ virtualAnchorMarker.setLatLng(anchorPt);
+ virtualAnchorMarker.setTooltipContent(`仮想基準（${virtualLabel}）`);
+ }
+ }
+
+ if (!virtualCurrentMarker) {
+ virtualCurrentMarker = L.circleMarker(pt, { radius: 8, color: "#c2410c", fillColor: "#f97316", fillOpacity: 0.95 })
+ .bindTooltip(`仮想現在地（${virtualLabel}）`)
+ .addTo(virtualLayerGroup);
+ } else {
+ virtualCurrentMarker.setLatLng(pt);
+ virtualCurrentMarker.setTooltipContent(`仮想現在地（${virtualLabel}）`);
+ }
+
+ if (!virtualRadiusCircle) {
+ virtualRadiusCircle = L.circle(pt, { radius: SPOT_SEARCH_RADIUS_METERS, color: "#d97706", weight: 1, dashArray: "4,4", fillOpacity: 0.06 })
+ .addTo(virtualLayerGroup);
+ } else {
+ virtualRadiusCircle.setLatLng(pt);
+ virtualRadiusCircle.setRadius(SPOT_SEARCH_RADIUS_METERS);
+ }
+
+ if (mapFollowEnabled && mapLayerMode === "virtual") {
+ routeMap.panTo(pt, { animate: true });
+ }
+ updateMapSummary();
+ }
+
+ function resetRouteMapTracks(keepVirtualAnchor = true) {
+ realTrackCoords.length = 0;
+ virtualTrackCoords.length = 0;
+ if (realPolyline) realPolyline.setLatLngs([]);
+ if (virtualPolyline) virtualPolyline.setLatLngs([]);
+ if (realStartMarker && realLayerGroup) {
+ realLayerGroup.removeLayer(realStartMarker);
+ realStartMarker = null;
+ }
+ if (realCurrentMarker && realLayerGroup) {
+ realLayerGroup.removeLayer(realCurrentMarker);
+ realCurrentMarker = null;
+ }
+ if (realRadiusCircle && realLayerGroup) {
+ realLayerGroup.removeLayer(realRadiusCircle);
+ realRadiusCircle = null;
+ }
+ if (virtualCurrentMarker && virtualLayerGroup) {
+ virtualLayerGroup.removeLayer(virtualCurrentMarker);
+ virtualCurrentMarker = null;
+ }
+ if (virtualRadiusCircle && virtualLayerGroup) {
+ virtualLayerGroup.removeLayer(virtualRadiusCircle);
+ virtualRadiusCircle = null;
+ }
+ if (!keepVirtualAnchor && virtualAnchorMarker && virtualLayerGroup) {
+ virtualLayerGroup.removeLayer(virtualAnchorMarker);
+ virtualAnchorMarker = null;
+ }
+ updateMapSummary();
+ }
+
+ function handlePosition(pos) {
+ const { latitude, longitude, accuracy } = pos.coords;
+ const prevLat = lastKnownLat;
+ const prevLng = lastKnownLng;
+
+ lastKnownLat = latitude;
+ lastKnownLng = longitude;
+ coordsEl.textContent =
+ `現在地：${latitude.toFixed(6)}, ${longitude.toFixed(6)}（精度 約${Math.round(accuracy)}m）`;
+ recordRealMapPosition(latitude, longitude);
+ updateVirtualInfo(latitude, longitude);
+
+ if (prevLat !== null && prevLng !== null) {
+ const stepMeters = getDistanceMeters(prevLat, prevLng, latitude, longitude);
+ // GPSの微小ブレや極端な瞬間ジャンプを除外して累計
+ const maxPlausibleStep = Number.isFinite(accuracy) ? Math.max(80, accuracy * 2.5) : 120;
+ if (stepMeters >= 3 && stepMeters <= maxPlausibleStep) {
+ totalWalkedMeters += stepMeters;
+ }
+ }
+
+ const interval = getDistanceIntervalMeters();
+ if (interval > 0 && totalWalkedMeters >= nextDistanceMilestoneMeters) {
+ const announcedMilestone = nextDistanceMilestoneMeters;
+ while (totalWalkedMeters >= nextDistanceMilestoneMeters) {
+ nextDistanceMilestoneMeters += interval;
+ }
+ const distEntry = createDistanceEntry(announcedMilestone);
+ speechStack = speechStack.filter((item) => item.key !== distEntry.key);
+ speechStack.push(distEntry);
+ updateStackInfo();
+ addLog(`距離アナウンス：${distEntry.directSpeechText}（累計 約${Math.round(totalWalkedMeters)}m）`);
+ if (!isPaused && !isSpeaking && !window.speechSynthesis?.speaking) {
+ consumeNextSpeech(sessionEpoch);
+ }
+ }
+
+ const movedEnough =
+ lastSearchLat === null ||
+ lastSearchLng === null ||
+ getDistanceMeters(lastSearchLat, lastSearchLng, latitude, longitude) >= RE_SEARCH_MOVE_METERS;
+
+ if (movedEnough) {
+ lastSearchLat = latitude;
+ lastSearchLng = longitude;
+ runSearchAndStack(latitude, longitude, sessionEpoch);
+ }
+ }
+
+ function handleError(err) {
+ addLog(`位置情報エラー：${err.message}（コード: ${err.code}）`);
+ }
+
+ document.getElementById("startBtn").addEventListener("click", () => {
+ if (!("geolocation" in navigator)) {
+ statusEl.textContent = "状態：位置情報に未対応のブラウザです";
+ return;
+ }
+ if (watchId !== null) return;
+
+ sessionEpoch += 1;
+ const activeEpoch = sessionEpoch;
+ isStopped = false;
+ isPaused = false;
+ pausedSpeechPayload = null;
+ updatePauseButtonLabel();
+ isChecking = false;
+ cancelSpeechSynthesis(false);
+
+ spokenKeysInSession.clear();
+ speechStack = [];
+ resetRouteMapTracks(true);
+ skipRequested = false;
+ lastSearchLat = null;
+ lastSearchLng = null;
+ lastKnownLat = null;
+ lastKnownLng = null;
+ lastAnnouncedArea = null;
+ lastAnnouncedCityWard = null;
+ lastElevationMeters = null;
+ lastElevationLat = null;
+ lastElevationLng = null;
+ realAnchorLat = null;
+ realAnchorLng = null;
+ virtualLastSearchLat = null;
+ virtualLastSearchLng = null;
+ virtualLastAnnouncedArea = null;
+ virtualLastAnnouncedCityWard = null;
+ virtualLastElevationMeters = null;
+ virtualLastElevationLat = null;
+ virtualLastElevationLng = null;
+ updateVirtualInfo(null, null);
+ totalWalkedMeters = 0;
+ nextDistanceMilestoneMeters = getDistanceIntervalMeters() || 500;
+ lastDistanceAnchorLat = null;
+ lastDistanceAnchorLng = null;
+ updateStackInfo();
+
+ watchId = navigator.geolocation.watchPosition(handlePosition, handleError, {
+ enableHighAccuracy: true,
+ maximumAge: 5000,
+ timeout: 15000
+ });
+ hasAnnouncedSearchingInBatch = false;
+
+ statusEl.textContent = "状態：案内中（全機能統合ガイド）";
+ addLog("ガイドを開始しました（今回のセッションの案内履歴をリセット）。");
+
+ speakText("音声ガイドを開始します。", "ガイド開始", "", { autoContinue: false, epoch: activeEpoch });
+
+ wakeLockWanted = true;
+ requestScreenWakeLock("start");
+ });
+
+ pauseBtnEl.addEventListener("click", () => {
+ if (!("speechSynthesis" in window)) {
+ addLog("このブラウザは音声読み上げに未対応です。");
+ return;
+ }
+
+ if (!isPaused) {
+ isPaused = true;
+ updatePauseButtonLabel();
+ try {
+ if (window.speechSynthesis.speaking && typeof window.speechSynthesis.pause === "function") {
+ window.speechSynthesis.pause();
+ }
+ } catch (_) {}
+ if (watchId !== null) {
+ statusEl.textContent = "状態：一時停止中（GPS監視は継続）";
+ }
+ addLog("読み上げを一時停止しました（スタック・履歴・GPSは保持）。");
+ } else {
+ isPaused = false;
+ updatePauseButtonLabel();
+ if (watchId !== null) {
+ statusEl.textContent = "状態：案内中（全機能統合ガイド）";
+ }
+ addLog("読み上げを再開します。");
+
+ let resumedNative = false;
+ try {
+ if (window.speechSynthesis.paused && typeof window.speechSynthesis.resume === "function") {
+ window.speechSynthesis.resume();
+ resumedNative = true;
+ }
+ } catch (_) {}
+
+ setTimeout(() => {
+ if (isStopped || isPaused) return;
+ if (!resumedNative && !window.speechSynthesis.speaking && !isSpeaking) {
+ if (pausedSpeechPayload && pausedSpeechPayload.epoch === sessionEpoch) {
+ const payload = pausedSpeechPayload;
+ pausedSpeechPayload = null;
+ speakText(payload.text, payload.title, payload.sourceUrl, payload.options);
+ return;
+ }
+ consumeNextSpeech(sessionEpoch);
+ }
+ }, 120);
+ }
+ });
+
+ document.getElementById("stopBtn").addEventListener("click", () => {
+ sessionEpoch += 1;
+ isStopped = true;
+ isPaused = false;
+ pausedSpeechPayload = null;
+ updatePauseButtonLabel();
+ isChecking = false;
+ skipRequested = false;
+ speechStack = [];
+ updateStackInfo();
+
+ if (watchId !== null) {
+ navigator.geolocation.clearWatch(watchId);
+ watchId = null;
+ }
+ cancelSpeechSynthesis(false);
+ releaseScreenWakeLock(true);
+ statusEl.textContent = "状態：停止中";
+ addLog("ガイドを停止しました。");
+ });
+
+ document.getElementById("resetBtn").addEventListener("click", () => {
+ spokenKeysInSession.clear();
+ speechStack = [];
+ lastSearchLat = null;
+ lastSearchLng = null;
+ lastAnnouncedArea = null;
+ lastAnnouncedCityWard = null;
+ lastElevationMeters = null;
+ lastElevationLat = null;
+ lastElevationLng = null;
+ totalWalkedMeters = 0;
+ nextDistanceMilestoneMeters = getDistanceIntervalMeters() || 500;
+ lastDistanceAnchorLat = null;
+ lastDistanceAnchorLng = null;
+ hasAnnouncedSearchingInBatch = false;
+ updateStackInfo();
+ addLog("スタックと案内履歴をリセットしました。");
+ });
+
+ document.getElementById("retryBtn").addEventListener("click", () => {
+ if (lastKnownLat === null || lastKnownLng === null) {
+ addLog("再検索できません：まだ現在地が取得できていません。");
+ return;
+ }
+ if (isChecking) {
+ addLog("現在すでに検索中です。完了後に再度お試しください。");
+ return;
+ }
+ lastSearchLat = lastKnownLat;
+ lastSearchLng = lastKnownLng;
+ addLog(`手動再検索を実行します（履歴${spokenKeysInSession.size}件は保持）。`);
+ if (isStopped) {
+ sessionEpoch += 1;
+ isStopped = false;
+ }
+ cancelSpeechSynthesis(false);
+ hasAnnouncedSearchingInBatch = true;
+ speakText("周辺の情報を検索中です。", "検索中", "", { autoContinue: false, epoch: sessionEpoch });
+ runSearchAndStack(lastKnownLat, lastKnownLng, sessionEpoch);
+ });
+
+ document.getElementById("skipBtn").addEventListener("click", () => {
+ if (!("speechSynthesis" in window)) {
+ addLog("このブラウザは音声読み上げに未対応です。");
+ return;
+ }
+
+ const wasSpeaking = isSpeaking || window.speechSynthesis.speaking;
+ if (wasSpeaking) {
+ skipRequested = true;
+ isSpeaking = false;
+ window.speechSynthesis.cancel();
+ addLog("現在の読み上げをスキップして次へ送ります。");
+ } else if (speechStack.length === 0) {
+ addLog("スキップできる待機テーマがありません。");
+ return;
+ } else {
+ addLog("次の待機テーマへ進みます。");
+ }
+
+ const activeEpoch = sessionEpoch;
+ setTimeout(() => {
+ if (!isStopped && activeEpoch === sessionEpoch) {
+ consumeNextSpeech(activeEpoch);
+ }
+ }, 80);
+ });
+
+ document.getElementById("downloadMdBtn").addEventListener("click", () => {
+ if (logEl.querySelectorAll(".log-line").length === 0) {
+ addLog("保存できるログがまだありません。");
+ return;
+ }
+
+ const markdown = buildLogMarkdown();
+ const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
+ const url = URL.createObjectURL(blob);
+ const a = document.createElement("a");
+ a.href = url;
+ a.download = `walk-guide-log-${formatFileStamp()}.md`;
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+ setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+ addLog("Markdownログをダウンロードしました。");
+ });
+
+ document.getElementById("copyLogBtn").addEventListener("click", async () => {
+ if (logEl.querySelectorAll(".log-line").length === 0) {
+ addLog("コピーできるログがまだありません。");
+ return;
+ }
+
+ const markdown = buildLogMarkdown();
+ try {
+ if (navigator.clipboard?.writeText) {
+ await navigator.clipboard.writeText(markdown);
+ } else {
+ const ta = document.createElement("textarea");
+ ta.value = markdown;
+ ta.style.position = "fixed";
+ ta.style.opacity = "0";
+ document.body.appendChild(ta);
+ ta.select();
+ document.execCommand("copy");
+ ta.remove();
+ }
+ addLog("ログをMarkdown形式でクリップボードにコピーしました。");
+ } catch (err) {
+ addLog(`ログのコピーに失敗しました（${err.message}）。`);
+ }
+ });
+
+ virtualPresetSelectEl.addEventListener("change", () => {
+ const key = virtualPresetSelectEl.value;
+ const preset = VIRTUAL_PRESETS[key];
+ if (preset) {
+ virtualLabel = preset.label;
+ virtualAnchorLat = preset.lat;
+ virtualAnchorLng = preset.lng;
+ virtualCoordsInputEl.value = `${preset.lat}, ${preset.lng}`;
+ virtualLastSearchLat = null;
+ virtualLastSearchLng = null;
+ virtualLastAnnouncedArea = null;
+ virtualLastAnnouncedCityWard = null;
+ virtualLastElevationMeters = null;
+ updateVirtualInfo();
+ addLog(`仮想プリセットを「${preset.label}」に設定しました。`);
+ }
+ });
+
+ virtualEnabledCheckboxEl.addEventListener("change", () => {
+ virtualEnabled = virtualEnabledCheckboxEl.checked;
+ if (virtualEnabled && lastKnownLat !== null && lastKnownLng !== null && realAnchorLat === null) {
+ realAnchorLat = lastKnownLat;
+ realAnchorLng = lastKnownLng;
+ }
+ updateVirtualInfo();
+ addLog(virtualEnabled ? `バーチャル散歩を有効化しました（基準：${virtualLabel}）。` : "バーチャル散歩を無効化しました。");
+ });
+
+ document.getElementById("setVirtualAnchorBtn").addEventListener("click", () => {
+ const parsed = parseLatLngInput(virtualCoordsInputEl.value);
+ if (!parsed) {
+ addLog("仮想開始地点の形式が正しくありません（「緯度, 経度」で入力してください）。");
+ return;
+ }
+ const presetKey = virtualPresetSelectEl.value;
+ virtualLabel = VIRTUAL_PRESETS[presetKey] &&
+ Math.abs(VIRTUAL_PRESETS[presetKey].lat - parsed.lat) < 1e-6 &&
+ Math.abs(VIRTUAL_PRESETS[presetKey].lng - parsed.lng) < 1e-6
+ ? VIRTUAL_PRESETS[presetKey].label
+ : "カスタム地点";
+ virtualAnchorLat = parsed.lat;
+ virtualAnchorLng = parsed.lng;
+ realAnchorLat = lastKnownLat;
+ realAnchorLng = lastKnownLng;
+ virtualLastSearchLat = null;
+ virtualLastSearchLng = null;
+ virtualLastAnnouncedArea = null;
+ virtualLastAnnouncedCityWard = null;
+ virtualLastElevationMeters = null;
+ virtualEnabled = true;
+ virtualEnabledCheckboxEl.checked = true;
+ updateVirtualInfo();
+ addLog(
+ `仮想開始地点を登録しました（${virtualLabel}：${parsed.lat.toFixed(5)}, ${parsed.lng.toFixed(5)}／実基準：${realAnchorLat !== null ? `${realAnchorLat.toFixed(5)}, ${realAnchorLng.toFixed(5)}` : "GPS待ち"}）。`
+ );
+ });
+
+ document.getElementById("virtualSearchNowBtn").addEventListener("click", () => {
+ const parsed = parseLatLngInput(virtualCoordsInputEl.value);
+ if (!parsed) {
+ addLog("仮想座標の形式が正しくありません。");
+ return;
+ }
+ virtualAnchorLat = parsed.lat;
+ virtualAnchorLng = parsed.lng;
+ virtualEnabled = true;
+ virtualEnabledCheckboxEl.checked = true;
+ if (isStopped) {
+ sessionEpoch += 1;
+ isStopped = false;
+ }
+ const vPos = computeVirtualPosition(lastKnownLat ?? parsed.lat, lastKnownLng ?? parsed.lng) || {
+ lat: parsed.lat,
+ lng: parsed.lng
+ };
+ updateVirtualInfo();
+ addLog(`仮想地点（${virtualLabel}）で即座に検索します。`);
+ runVirtualSearchAndStack(vPos.lat, vPos.lng, sessionEpoch);
+ });
+
+ realVoiceSelectEl.addEventListener("change", () => {
+ realVoiceName = realVoiceSelectEl.value;
+ addLog(`実ルート音声を「${realVoiceName || "自動（女性寄り優先）"}」に設定しました。`);
+ });
+
+ virtualVoiceSelectEl.addEventListener("change", () => {
+ virtualVoiceName = virtualVoiceSelectEl.value;
+ addLog(`仮想ルート音声を「${virtualVoiceName || "自動（男性寄り優先）"}」に設定しました。`);
+ });
+
+ document.getElementById("testVoicesBtn").addEventListener("click", () => {
+ const wasStopped = isStopped;
+ isStopped = false;
+ const prevEpoch = sessionEpoch;
+ sessionEpoch += 1;
+ const testEpoch = sessionEpoch;
+ cancelSpeechSynthesis(false);
+
+ const uReal = new SpeechSynthesisUtterance("こちらは実際の散歩ルートの案内です。");
+ uReal.lang = "ja-JP";
+ uReal.rate = getSelectedSpeechRate();
+ const vReal = pickVoiceForRole("real", realVoiceName);
+ if (vReal) uReal.voice = vReal;
+ uReal.pitch = 1.05;
+
+ const uVirt = new SpeechSynthesisUtterance(`こちらはバーチャル散歩、${virtualLabel}側の案内です。`);
+ uVirt.lang = "ja-JP";
+ uVirt.rate = getSelectedSpeechRate();
+ const vVirt = pickVoiceForRole("virtual", virtualVoiceName);
+ if (vVirt) uVirt.voice = vVirt;
+ uVirt.pitch = 0.85;
+
+ currentUtterance = uReal;
+ uReal.onend = () => {
+ if (testEpoch !== sessionEpoch) return;
+ currentUtterance = uVirt;
+ uVirt.onend = () => {
+ currentUtterance = null;
+ isSpeaking = false;
+ isStopped = wasStopped;
+ };
+ window.speechSynthesis.speak(uVirt);
+ };
+ addLog(`声色テスト：実=${vReal?.name || "既定"} / 仮想=${vVirt?.name || "既定"}`);
+ window.speechSynthesis.speak(uReal);
+ });
+
+ if ("speechSynthesis" in window) {
+ populateVoiceSelects();
+ if (typeof window.speechSynthesis.addEventListener === "function") {
+ window.speechSynthesis.addEventListener("voiceschanged", populateVoiceSelects);
+ }
+ }
+
+ document.getElementById("mapLayerRealBtn")?.addEventListener("click", () => applyMapLayerMode("real"));
+ document.getElementById("mapLayerVirtualBtn")?.addEventListener("click", () => applyMapLayerMode("virtual"));
+ document.getElementById("mapLayerBothBtn")?.addEventListener("click", () => applyMapLayerMode("both"));
+ document.getElementById("mapTileSelect")?.addEventListener("change", (e) => applyMapTile(e.target.value));
+ document.getElementById("mapFollowCheckbox")?.addEventListener("change", (e) => {
+ mapFollowEnabled = Boolean(e.target.checked);
+ });
+ document.getElementById("mapFitBtn")?.addEventListener("click", () => {
+ if (!routeMap || typeof L === "undefined") return;
+ const pts = [];
+ if (mapLayerMode === "real" || mapLayerMode === "both") pts.push(...realTrackCoords);
+ if (mapLayerMode === "virtual" || mapLayerMode === "both") {
+ pts.push(...virtualTrackCoords);
+ if (virtualAnchorLat !== null && virtualAnchorLng !== null) {
+ pts.push([virtualAnchorLat, virtualAnchorLng]);
+ }
+ }
+ if (pts.length > 0) {
+ routeMap.fitBounds(L.latLngBounds(pts), { padding: [24, 24], maxZoom: 16 });
+ }
+ });
+
+ initRouteMap();
+ updateVirtualInfo();
+ </script>
 </body>
 </html>
