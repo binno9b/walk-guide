@@ -548,7 +548,7 @@
       if (!text) return "";
 
       const readingOnlyPattern =
-        /[（(]\s*(?:[ぁ-ゖァ-ンー・･・\s・　]+)\s*[）)]/g;
+        /[（(]\s*(?:[ぁ-ゖァ-ンー・･・\s・ ]+)\s*[）)]/g;
 
       let result = text;
       let prev = "";
@@ -1156,8 +1156,6 @@ out center 25;
 
         const dist = getDistanceMeters(lat, lng, spotLat, spotLng);
 
-
-
         const categoryLabel = classifyOsmSpot(tags);
         if (categoryLabel !== "スポット") {
           const note =
@@ -1590,6 +1588,7 @@ out center 25;
               source: "wiki",
               pageid: spot.pageid,
               title: `[仮想] ${spot.title}`,
+              role: "virtual",
               kind: "仮想:Wiki施設",
               introPrefix: `もし${virtualLabel}側なら、約${distRounded}メートル先に${spot.title}があります。`
             });
@@ -1598,7 +1597,9 @@ out center 25;
           if (skippedVirtualWiki.length > 0) {
             addLog(`仮想Wiki除外（二重距離チェック）：${skippedVirtualWiki.join("、")}`);
           }
-        } catch (_) {}
+        } catch (err) {
+          addLog(`仮想Wiki施設検索スキップ（${err.message}）`);
+        }
 
         const virtualPlaceShown = Math.min(placeEntries.length, 2);
         const virtualRoadCount = 0;
