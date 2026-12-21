@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>街歩き音声ガイド（全機能統合版）</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
@@ -97,6 +98,22 @@
       color: #93c5fd;
       text-decoration: underline;
       word-break: break-all;
+    }
+    #routeMap {
+      height: 360px;
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid #d1d5db;
+      margin-top: 8px;
+      background: #e5e7eb;
+    }
+    .map-toolbar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 8px;
+      font-size: 13px;
     }
   </style>
 </head>
@@ -223,6 +240,29 @@
 
   <div class="card">
     <div class="log-header">
+      <strong>ルートマップ（レイヤー切替）</strong>
+      <div class="log-actions">
+        <button id="mapLayerRealBtn" class="secondary" type="button">現実ルート</button>
+        <button id="mapLayerVirtualBtn" class="secondary" type="button">仮想ルート</button>
+        <button id="mapLayerBothBtn" type="button">両方表示</button>
+        <button id="mapFitBtn" class="secondary" type="button">全体表示</button>
+      </div>
+    </div>
+    <div class="map-toolbar">
+      <label for="mapTileSelect"><strong>地図タイル：</strong></label>
+      <select id="mapTileSelect">
+        <option value="gsi_pale" selected>地理院 淡色地図</option>
+        <option value="gsi_std">地理院 標準地図</option>
+        <option value="osm">OpenStreetMap</option>
+      </select>
+      <label><input id="mapFollowCheckbox" type="checkbox" checked /> 現在地に追従</label>
+      <span id="mapSummary" class="subinfo">現実：0点（0m）／ 仮想：0点（0m）</span>
+    </div>
+    <div id="routeMap"></div>
+  </div>
+
+  <div class="card">
+    <div class="log-header">
       <strong>最近の案内・ログ</strong>
       <div class="log-actions">
         <button id="downloadMdBtn" class="secondary" type="button">MD保存</button>
@@ -232,6 +272,7 @@
     <div id="log" class="log"></div>
   </div>
 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script>
     const ROAD_SEARCH_RADIUS_METERS = 250; // 近くの道・大通りを探す半径（m）
     const OSM_SEARCH_RADIUS_METERS = 220;  // OSM（公園・神社・寺院・史跡）の半径（m・軽量化）
@@ -1420,6 +1461,7 @@ out center 25;
       const ew = vPos.dEast >= 0 ? `東${Math.round(vPos.dEast)}m` : `西${Math.round(Math.abs(vPos.dEast))}m`;
       virtualInfoEl.textContent =
         `仮想現在地：${vPos.lat.toFixed(5)}, ${vPos.lng.toFixed(5)}（${virtualLabel}基準から ${ns} / ${ew}）`;
+      recordVirtualMapPosition(vPos.lat, vPos.lng);
     }
 
     async function runVirtualSearchAndStack(vLat, vLng, epoch = sessionEpoch) {
@@ -2146,6 +2188,212 @@ out center 25;
       }
     });
 
+    // 1枚地図（Leaflet）のレイヤー管理
+    let routeMap = null;
+    let mapBaseLayer = null;
+    let mapLayerMode = "both"; // "real" | "virtual" | "both"
+    let mapFollowEnabled = true;
+
+    const realLayerGroup = typeof L !== "undefined" ? L.layerGroup() : null;
+    const virtualLayerGroup = typeof L !== "undefined" ? L.layerGroup() : null;
+
+    const realTrackCoords = [];
+    const virtualTrackCoords = [];
+    let realPolyline = null;
+    let virtualPolyline = null;
+    let realStartMarker = null;
+    let realCurrentMarker = null;
+    let realRadiusCircle = null;
+    let virtualAnchorMarker = null;
+    let virtualCurrentMarker = null;
+    let virtualRadiusCircle = null;
+
+    const MAP_TILE_CONFIGS = {
+      gsi_pale: {
+        url: "https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png",
+        attribution: '&copy; <a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院</a>'
+      },
+      gsi_std: {
+        url: "https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png",
+        attribution: '&copy; <a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院</a>'
+      },
+      osm: {
+        url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      }
+    };
+
+    function applyMapTile(tileKey = "gsi_pale") {
+      if (!routeMap || typeof L === "undefined") return;
+      const cfg = MAP_TILE_CONFIGS[tileKey] || MAP_TILE_CONFIGS.gsi_pale;
+      if (mapBaseLayer) {
+        routeMap.removeLayer(mapBaseLayer);
+      }
+      mapBaseLayer = L.tileLayer(cfg.url, {
+        maxZoom: 18,
+        attribution: cfg.attribution
+      }).addTo(routeMap);
+    }
+
+    function applyMapLayerMode(mode = mapLayerMode) {
+      mapLayerMode = mode;
+      const realBtn = document.getElementById("mapLayerRealBtn");
+      const virtBtn = document.getElementById("mapLayerVirtualBtn");
+      const bothBtn = document.getElementById("mapLayerBothBtn");
+      if (realBtn) realBtn.className = mode === "real" ? "" : "secondary";
+      if (virtBtn) virtBtn.className = mode === "virtual" ? "" : "secondary";
+      if (bothBtn) bothBtn.className = mode === "both" ? "" : "secondary";
+
+      if (!routeMap || !realLayerGroup || !virtualLayerGroup) return;
+      const showReal = mode === "real" || mode === "both";
+      const showVirtual = mode === "virtual" || mode === "both";
+
+      if (showReal && !routeMap.hasLayer(realLayerGroup)) {
+        realLayerGroup.addTo(routeMap);
+      } else if (!showReal && routeMap.hasLayer(realLayerGroup)) {
+        routeMap.removeLayer(realLayerGroup);
+      }
+
+      if (showVirtual && !routeMap.hasLayer(virtualLayerGroup)) {
+        virtualLayerGroup.addTo(routeMap);
+      } else if (!showVirtual && routeMap.hasLayer(virtualLayerGroup)) {
+        routeMap.removeLayer(virtualLayerGroup);
+      }
+    }
+
+    function updateMapSummary() {
+      const el = document.getElementById("mapSummary");
+      if (!el) return;
+      el.textContent =
+        `現実：${realTrackCoords.length}点（${Math.round(totalWalkedMeters)}m）／ 仮想：${virtualTrackCoords.length}点（${virtualLabel}）`;
+    }
+
+    function initRouteMap() {
+      const container = document.getElementById("routeMap");
+      if (!container || typeof L === "undefined" || routeMap) return;
+
+      routeMap = L.map("routeMap", { zoomControl: true }).setView([35.681236, 139.767125], 15);
+      applyMapTile(document.getElementById("mapTileSelect")?.value || "gsi_pale");
+
+      realPolyline = L.polyline([], { color: "#2563eb", weight: 4 }).addTo(realLayerGroup);
+      virtualPolyline = L.polyline([], { color: "#d97706", weight: 4, dashArray: "6,6" }).addTo(virtualLayerGroup);
+
+      applyMapLayerMode(mapLayerMode);
+      updateMapSummary();
+    }
+
+    function recordRealMapPosition(lat, lng) {
+      if (!routeMap || typeof L === "undefined") return;
+      const pt = [lat, lng];
+      const prev = realTrackCoords[realTrackCoords.length - 1];
+      if (!prev || getDistanceMeters(prev[0], prev[1], lat, lng) >= 2) {
+        realTrackCoords.push(pt);
+        realPolyline.setLatLngs(realTrackCoords);
+      }
+
+      if (!realStartMarker) {
+        realStartMarker = L.circleMarker(pt, { radius: 7, color: "#059669", fillColor: "#10b981", fillOpacity: 0.9 })
+          .bindTooltip("現実スタート")
+          .addTo(realLayerGroup);
+      }
+      if (!realCurrentMarker) {
+        realCurrentMarker = L.circleMarker(pt, { radius: 8, color: "#1d4ed8", fillColor: "#3b82f6", fillOpacity: 0.95 })
+          .bindTooltip("現実現在地")
+          .addTo(realLayerGroup);
+      } else {
+        realCurrentMarker.setLatLng(pt);
+      }
+
+      if (!realRadiusCircle) {
+        realRadiusCircle = L.circle(pt, { radius: SPOT_SEARCH_RADIUS_METERS, color: "#2563eb", weight: 1, fillOpacity: 0.06 })
+          .addTo(realLayerGroup);
+      } else {
+        realRadiusCircle.setLatLng(pt);
+        realRadiusCircle.setRadius(SPOT_SEARCH_RADIUS_METERS);
+      }
+
+      if (mapFollowEnabled && (mapLayerMode === "real" || mapLayerMode === "both")) {
+        routeMap.panTo(pt, { animate: true });
+      }
+      updateMapSummary();
+    }
+
+    function recordVirtualMapPosition(vLat, vLng) {
+      if (!routeMap || typeof L === "undefined") return;
+      const pt = [vLat, vLng];
+      const prev = virtualTrackCoords[virtualTrackCoords.length - 1];
+      if (!prev || getDistanceMeters(prev[0], prev[1], vLat, vLng) >= 2) {
+        virtualTrackCoords.push(pt);
+        virtualPolyline.setLatLngs(virtualTrackCoords);
+      }
+
+      if (virtualAnchorLat !== null && virtualAnchorLng !== null) {
+        const anchorPt = [virtualAnchorLat, virtualAnchorLng];
+        if (!virtualAnchorMarker) {
+          virtualAnchorMarker = L.circleMarker(anchorPt, { radius: 7, color: "#b45309", fillColor: "#fbbf24", fillOpacity: 0.9 })
+            .bindTooltip(`仮想基準（${virtualLabel}）`)
+            .addTo(virtualLayerGroup);
+        } else {
+          virtualAnchorMarker.setLatLng(anchorPt);
+          virtualAnchorMarker.setTooltipContent(`仮想基準（${virtualLabel}）`);
+        }
+      }
+
+      if (!virtualCurrentMarker) {
+        virtualCurrentMarker = L.circleMarker(pt, { radius: 8, color: "#c2410c", fillColor: "#f97316", fillOpacity: 0.95 })
+          .bindTooltip(`仮想現在地（${virtualLabel}）`)
+          .addTo(virtualLayerGroup);
+      } else {
+        virtualCurrentMarker.setLatLng(pt);
+        virtualCurrentMarker.setTooltipContent(`仮想現在地（${virtualLabel}）`);
+      }
+
+      if (!virtualRadiusCircle) {
+        virtualRadiusCircle = L.circle(pt, { radius: SPOT_SEARCH_RADIUS_METERS, color: "#d97706", weight: 1, dashArray: "4,4", fillOpacity: 0.06 })
+          .addTo(virtualLayerGroup);
+      } else {
+        virtualRadiusCircle.setLatLng(pt);
+        virtualRadiusCircle.setRadius(SPOT_SEARCH_RADIUS_METERS);
+      }
+
+      if (mapFollowEnabled && mapLayerMode === "virtual") {
+        routeMap.panTo(pt, { animate: true });
+      }
+      updateMapSummary();
+    }
+
+    function resetRouteMapTracks(keepVirtualAnchor = true) {
+      realTrackCoords.length = 0;
+      virtualTrackCoords.length = 0;
+      if (realPolyline) realPolyline.setLatLngs([]);
+      if (virtualPolyline) virtualPolyline.setLatLngs([]);
+      if (realStartMarker && realLayerGroup) {
+        realLayerGroup.removeLayer(realStartMarker);
+        realStartMarker = null;
+      }
+      if (realCurrentMarker && realLayerGroup) {
+        realLayerGroup.removeLayer(realCurrentMarker);
+        realCurrentMarker = null;
+      }
+      if (realRadiusCircle && realLayerGroup) {
+        realLayerGroup.removeLayer(realRadiusCircle);
+        realRadiusCircle = null;
+      }
+      if (virtualCurrentMarker && virtualLayerGroup) {
+        virtualLayerGroup.removeLayer(virtualCurrentMarker);
+        virtualCurrentMarker = null;
+      }
+      if (virtualRadiusCircle && virtualLayerGroup) {
+        virtualLayerGroup.removeLayer(virtualRadiusCircle);
+        virtualRadiusCircle = null;
+      }
+      if (!keepVirtualAnchor && virtualAnchorMarker && virtualLayerGroup) {
+        virtualLayerGroup.removeLayer(virtualAnchorMarker);
+        virtualAnchorMarker = null;
+      }
+      updateMapSummary();
+    }
+
     function handlePosition(pos) {
       const { latitude, longitude, accuracy } = pos.coords;
       const prevLat = lastKnownLat;
@@ -2155,6 +2403,7 @@ out center 25;
       lastKnownLng = longitude;
       coordsEl.textContent =
         `現在地：${latitude.toFixed(6)}, ${longitude.toFixed(6)}（精度 約${Math.round(accuracy)}m）`;
+      recordRealMapPosition(latitude, longitude);
       updateVirtualInfo(latitude, longitude);
 
       if (prevLat !== null && prevLng !== null) {
@@ -2215,6 +2464,7 @@ out center 25;
 
       spokenKeysInSession.clear();
       speechStack = [];
+      resetRouteMapTracks(true);
       skipRequested = false;
       lastSearchLat = null;
       lastSearchLng = null;
@@ -2575,6 +2825,29 @@ out center 25;
       }
     }
 
+    document.getElementById("mapLayerRealBtn")?.addEventListener("click", () => applyMapLayerMode("real"));
+    document.getElementById("mapLayerVirtualBtn")?.addEventListener("click", () => applyMapLayerMode("virtual"));
+    document.getElementById("mapLayerBothBtn")?.addEventListener("click", () => applyMapLayerMode("both"));
+    document.getElementById("mapTileSelect")?.addEventListener("change", (e) => applyMapTile(e.target.value));
+    document.getElementById("mapFollowCheckbox")?.addEventListener("change", (e) => {
+      mapFollowEnabled = Boolean(e.target.checked);
+    });
+    document.getElementById("mapFitBtn")?.addEventListener("click", () => {
+      if (!routeMap || typeof L === "undefined") return;
+      const pts = [];
+      if (mapLayerMode === "real" || mapLayerMode === "both") pts.push(...realTrackCoords);
+      if (mapLayerMode === "virtual" || mapLayerMode === "both") {
+        pts.push(...virtualTrackCoords);
+        if (virtualAnchorLat !== null && virtualAnchorLng !== null) {
+          pts.push([virtualAnchorLat, virtualAnchorLng]);
+        }
+      }
+      if (pts.length > 0) {
+        routeMap.fitBounds(L.latLngBounds(pts), { padding: [24, 24], maxZoom: 16 });
+      }
+    });
+
+    initRouteMap();
     updateVirtualInfo();
   </script>
 </body>
