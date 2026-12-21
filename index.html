@@ -196,7 +196,7 @@
     <div class="control-row">
       <div class="control-item">
         <label for="virtualEnabledCheckbox">
-          <input id="virtualEnabledCheckbox" type="checkbox" />
+          <input id="virtualEnabledCheckbox" type="checkbox" checked />
           <strong>有効化</strong>
         </label>
       </div>
@@ -251,9 +251,9 @@
     <div class="map-toolbar">
       <label for="mapTileSelect"><strong>地図タイル：</strong></label>
       <select id="mapTileSelect">
-        <option value="gsi_pale" selected>地理院 淡色地図</option>
+        <option value="gsi_pale">地理院 淡色地図</option>
         <option value="gsi_std">地理院 標準地図</option>
-        <option value="osm">OpenStreetMap</option>
+        <option value="osm" selected>OpenStreetMap</option>
       </select>
       <label><input id="mapFollowCheckbox" type="checkbox" checked /> 現在地に追従</label>
       <span id="mapSummary" class="subinfo">現実：0点（0m）／ 仮想：0点（0m）</span>
@@ -347,7 +347,7 @@
       sapporo: { label: "札幌駅", lat: 43.06887781763565, lng: 141.35105578517673 }
     };
 
-    let virtualEnabled = false;
+    let virtualEnabled = true;
     let virtualLabel = "京都駅";
     let virtualAnchorLat = VIRTUAL_PRESETS.kyoto.lat;
     let virtualAnchorLng = VIRTUAL_PRESETS.kyoto.lng;
@@ -548,7 +548,7 @@
       if (!text) return "";
 
       const readingOnlyPattern =
-        /[（(]\s*(?:[ぁ-ゖァ-ンー・･・\s・ ]+)\s*[）)]/g;
+        /[（(]\s*(?:[ぁ-ゖァ-ンー・･・\s・　]+)\s*[）)]/g;
 
       let result = text;
       let prev = "";
@@ -1156,6 +1156,8 @@ out center 25;
 
         const dist = getDistanceMeters(lat, lng, spotLat, spotLng);
 
+
+
         const categoryLabel = classifyOsmSpot(tags);
         if (categoryLabel !== "スポット") {
           const note =
@@ -1667,6 +1669,9 @@ out center 25;
         } catch (_) {}
 
         if (!isStopped && epoch === sessionEpoch) {
+          if (hasAnnouncedSearchingInBatch && !isSpeaking && !window.speechSynthesis?.speaking) {
+            hasAnnouncedSearchingInBatch = false;
+          }
           consumeNextSpeech(epoch);
         }
       } finally {
@@ -1685,8 +1690,7 @@ out center 25;
       if (
         !currentlySpeaking &&
         speechStack.length === 0 &&
-        !hasAnnouncedSearchingInBatch &&
-        lastSearchLat !== null
+        !hasAnnouncedSearchingInBatch
       ) {
         hasAnnouncedSearchingInBatch = true;
         speakText("周辺の情報を検索中です。", "検索中", "", { autoContinue: false, epoch });
@@ -2224,7 +2228,7 @@ out center 25;
       }
     };
 
-    function applyMapTile(tileKey = "gsi_pale") {
+    function applyMapTile(tileKey = "osm") {
       if (!routeMap || typeof L === "undefined") return;
       const cfg = MAP_TILE_CONFIGS[tileKey] || MAP_TILE_CONFIGS.gsi_pale;
       if (mapBaseLayer) {
@@ -2274,7 +2278,7 @@ out center 25;
       if (!container || typeof L === "undefined" || routeMap) return;
 
       routeMap = L.map("routeMap", { zoomControl: true }).setView([35.681236, 139.767125], 15);
-      applyMapTile(document.getElementById("mapTileSelect")?.value || "gsi_pale");
+      applyMapTile(document.getElementById("mapTileSelect")?.value || "osm");
 
       realPolyline = L.polyline([], { color: "#2563eb", weight: 4 }).addTo(realLayerGroup);
       virtualPolyline = L.polyline([], { color: "#d97706", weight: 4, dashArray: "6,6" }).addTo(virtualLayerGroup);
@@ -2423,11 +2427,12 @@ out center 25;
           nextDistanceMilestoneMeters += interval;
         }
         const distEntry = createDistanceEntry(announcedMilestone);
+        speechStack = speechStack.filter((item) => item.key !== distEntry.key);
         speechStack.push(distEntry);
         updateStackInfo();
         addLog(`距離アナウンス：${distEntry.directSpeechText}（累計 約${Math.round(totalWalkedMeters)}m）`);
-        if (!isSpeaking && !window.speechSynthesis?.speaking) {
-          consumeNextSpeech();
+        if (!isPaused && !isSpeaking && !window.speechSynthesis?.speaking) {
+          consumeNextSpeech(sessionEpoch);
         }
       }
 
