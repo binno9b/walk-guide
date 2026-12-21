@@ -548,7 +548,7 @@
       if (!text) return "";
 
       const readingOnlyPattern =
-        /[（(]\s*(?:[ぁ-ゖァ-ンー・･・\s・　]+)\s*[）)]/g;
+        /[（(]\s*(?:[ぁ-ゖァ-ンー・･・\s・ ]+)\s*[）)]/g;
 
       let result = text;
       let prev = "";
@@ -580,10 +580,41 @@
       return placeCandidates[placeCandidates.length - 1].trim();
     }
 
+    // 括弧内の地名リストから重複・包含要素を除去する（基本パターン）
+    function deduplicateAreaParts(parts, leadArea = "") {
+      const cleaned = (parts || [])
+        .map((s) => (s || "").trim())
+        .filter(Boolean);
+
+      const leadNorm = leadArea.replace(/(に入りました|付近|周辺).*$/, "").trim();
+
+      const unique = [];
+      for (const item of cleaned) {
+        if (!unique.includes(item)) unique.push(item);
+      }
+
+      return unique.filter((item, idx) => {
+        if (/(市|区|郡|町村)$/.test(item)) return true;
+
+        if (leadNorm && (item === leadNorm || leadNorm.includes(item))) {
+          if (!/[0-9０-９一二三四五六七八九十]+丁目/.test(item)) return false;
+        }
+
+        const isSubsumedByOther = unique.some((other, otherIdx) => {
+          if (idx === otherIdx) return false;
+          return other.length > item.length && other.startsWith(item);
+        });
+        if (isSubsumedByOther) return false;
+
+        return true;
+      });
+    }
+
     // 住所変化時にスタック最上位へ割り込ませるエントリを作成
     function createAreaEntry(areaName, placeCandidates = []) {
+      const dedupedParts = deduplicateAreaParts(placeCandidates, areaName);
       const hierarchyText =
-        placeCandidates.length > 1 ? `（${placeCandidates.join("・")}）` : "";
+        dedupedParts.length > 0 ? `（${dedupedParts.join("・")}）` : "";
       return {
         key: `area-${areaName}`,
         source: "area",
@@ -691,10 +722,11 @@
     }
 
     // OSMスポットの読み上げ文を構築（列挙のみ）
-    function buildOsmSpeechText(spot, sentenceCount) {
+    function buildOsmSpeechText(spot, sentenceCount, role = "real") {
       const distMeters = Math.max(1, Math.round(spot.dist));
+      const lead = role === "virtual" ? "仮想ルートでは、" : "";
       const parts = [
-        `近くに${spot.categoryLabel}の${spot.title}があります。約${distMeters}メートル先です。`
+        `${lead}近くに${spot.categoryLabel}の${spot.title}があります。約${distMeters}メートル先です。`
       ];
       if (spot.note && sentenceCount >= 2) {
         parts.push(spot.note);
@@ -735,7 +767,7 @@
           modeInfo === "intro_all" ? 4 : modeInfo === "with_body" ? 5 : modeInfo.maxSentences;
 
         if (nextEntry.source === "osm") {
-          const message = buildOsmSpeechText(nextEntry.spot, osmSentenceCount);
+          const message = buildOsmSpeechText(nextEntry.spot, osmSentenceCount, entryRole);
           speakText(message, nextEntry.title, "", { epoch, role: entryRole });
           return;
         }
@@ -1156,8 +1188,6 @@ out center 25;
 
         const dist = getDistanceMeters(lat, lng, spotLat, spotLng);
 
-
-
         const categoryLabel = classifyOsmSpot(tags);
         if (categoryLabel !== "スポット") {
           const note =
@@ -1521,7 +1551,7 @@ out center 25;
             title: `[仮想] ${item.title}`,
             role: "virtual",
             kind: "仮想:地名",
-            introPrefix: `もし${virtualLabel}から同じだけ歩いていたら、${placeName}（${item.title}）のあたりです。`
+            introPrefix: `もし${virtualLabel}から同じだけ歩いていたら、${placeName}のあたりです。`
           });
         }
 
@@ -1542,7 +1572,7 @@ out center 25;
             osmEntries.push({
               key,
               source: "osm",
-              spot: { ...spot, title: `${spot.title}（${virtualLabel}側）` },
+              spot: { ...spot, title: `${spot.title}` },
               role: "virtual",
               title: `[仮想] ${spot.title}`,
               kind: `仮想:OSM:${spot.categoryLabel}`
@@ -1621,7 +1651,6 @@ out center 25;
           ...wikiFacilityEntries.slice(0, 2)
         ];
         if (virtualBatch.length > 0 && !isStopped && epoch === sessionEpoch) {
-          // 実案内を先に読めるよう、スタックの下側（後からpopされる位置）へ差し込む
           const existing = [...speechStack];
           const reversed = [...virtualBatch].reverse();
           speechStack = [];
@@ -1704,7 +1733,6 @@ out center 25;
         const wikiFacilityEntries = [];
         const announcedTitles = new Set();
 
-        // 1. 地名（広→狭）と直球検索
         let foundPlaceNames = [];
         let cityWardName = "";
         let addressRoadName = "";
@@ -1770,7 +1798,7 @@ out center 25;
               pageid: item.pageid,
               title: item.title,
               kind: "地名",
-              introPrefix: `エリアの案内として、${placeName}（${item.title}）についてご紹介します。`
+              introPrefix: `エリアの案内として、${placeName}についてご紹介します。`
             });
           }
         }
@@ -1843,7 +1871,6 @@ out center 25;
           });
         }
 
-        // 2 & 3. 道・通り と OSMスポットを1回のOverpassクエリで取得
         const roadCandidates = [];
         if (addressRoadName) {
           roadCandidates.push({ name: addressRoadName, dist: 0 });
@@ -2000,7 +2027,6 @@ out center 25;
           });
         }
 
-        // 4. 周辺Wikipedia施設
         const spotItems = await fetchNearbyWikiSpots(lat, lng);
         const sortedSpots = spotItems
           .map((item) => ({
@@ -2038,7 +2064,6 @@ out center 25;
           hasAnnouncedSearchingInBatch = false;
         }
 
-        // 住所・町域が切り替わったら「〇〇に入りました」を最上位へ割り込ませる
         const currentArea = pickCurrentAreaLabel(foundPlaceNames);
         if (currentArea && currentArea !== lastAnnouncedArea) {
           const prevArea = lastAnnouncedArea;
@@ -2054,7 +2079,6 @@ out center 25;
           );
         }
 
-        // 市・区が切り替わったら、キャッシュ付きで今日の天気を1回だけ割り込ませる
         if (cityWardName && cityWardName !== lastAnnouncedCityWard) {
           const prevCityWard = lastAnnouncedCityWard;
           lastAnnouncedCityWard = cityWardName;
@@ -2080,7 +2104,6 @@ out center 25;
           }
         }
 
-        // 国土地理院の標高APIで高低差を検知したら地形コメントを割り込ませる
         try {
           const elev = await fetchGsiElevation(lat, lng);
           if (elev !== null) {
@@ -2413,7 +2436,6 @@ out center 25;
 
       if (prevLat !== null && prevLng !== null) {
         const stepMeters = getDistanceMeters(prevLat, prevLng, latitude, longitude);
-        // GPSの微小ブレや極端な瞬間ジャンプを除外して累計
         const maxPlausibleStep = Number.isFinite(accuracy) ? Math.max(80, accuracy * 2.5) : 120;
         if (stepMeters >= 3 && stepMeters <= maxPlausibleStep) {
           totalWalkedMeters += stepMeters;
