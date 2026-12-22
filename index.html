@@ -132,14 +132,12 @@
  <div class="control-item">
  <label for="sentenceCountSelect"><strong>読み上げ分量：</strong></label>
  <select id="sentenceCountSelect">
- <option value="1">1文（サクッと短め）</option>
- <option value="2">2文（軽め）</option>
- <option value="3">3文（標準）</option>
- <option value="4" selected>4文（ややしっかり）</option>
- <option value="6">6文（たっぷり）</option>
- <option value="8">8文（じっくり）</option>
- <option value="intro_all">概要全文</option>
- <option value="with_body">概要全文＋続き</option>
+ <option value="1">概要1文（サクッと短め）</option>
+          <option value="2">概要2文（軽め）</option>
+          <option value="3">概要3文（標準）</option>
+          <option value="4">概要4文（ややしっかり）</option>
+          <option value="intro_all" selected>概要全文</option>
+          <option value="with_body">概要全文＋続き</option>
  </select>
  </div>
  <div class="control-item">
@@ -156,6 +154,7 @@
  <label for="distanceIntervalSelect"><strong>距離アナウンス：</strong></label>
  <select id="distanceIntervalSelect">
  <option value="0">オフ</option>
+ <option value="100">100mごと</option>
  <option value="250">250mごと</option>
  <option value="500" selected>500mごと</option>
  <option value="1000">1kmごと</option>
@@ -260,8 +259,8 @@
  <option value="osm" selected>OpenStreetMap</option>
  </select>
  <label><input id="mapFollowCheckbox" type="checkbox" /> 現在地に追従</label>
-      <button id="mapCenterNowBtn" class="secondary" type="button" style="margin-bottom:0; font-size:12px; padding:5px 10px;">現在地へ戻す</button>
-      <span id="mapSummary" class="subinfo">現実：0点（0m）／ 仮想：0点（0m）</span>
+ <button id="mapCenterNowBtn" class="secondary" type="button" style="margin-bottom:0; font-size:12px; padding:5px 10px;">現在地へ戻す</button>
+ <span id="mapSummary" class="subinfo">現実：0点（0m）／ 仮想：0点（0m）</span>
  </div>
  <div id="routeMap"></div>
  </div>
@@ -310,6 +309,7 @@
 
  // 新着優先スタック（末尾にpushし、pop() で末尾から取り出す）
  let speechStack = [];
+ let lastSearchBatchCount = 0;
 
  let watchId = null;
  let isSpeaking = false;
@@ -575,11 +575,14 @@
  // 受け取った配列の「先頭要素」が最初に pop() されるよう、逆順でスタック末尾へ積む
  function pushBatchToStackInPopOrder(orderedEntries) {
  const reversed = [...orderedEntries].reverse();
+ let added = 0;
  for (const entry of reversed) {
  if (spokenKeysInSession.has(entry.key)) continue;
  speechStack = speechStack.filter((item) => item.key !== entry.key);
  speechStack.push(entry);
+ added += 1;
  }
+ lastSearchBatchCount = added;
  updateStackInfo();
  }
 
@@ -755,6 +758,21 @@
  while (speechStack.length > 0) {
  if (isStopped || isPaused || epoch !== sessionEpoch) return;
 
+ const prePopStackCount = speechStack.length;
+ const effectiveLoadCount = prePopStackCount + lastSearchBatchCount;
+ const baseModeInfo = getSpeechMode();
+ const cappedModeInfo =
+ effectiveLoadCount >= 8
+ ? { mode: "sentences", maxSentences: 3 }
+ : effectiveLoadCount >= 4 && (baseModeInfo === "intro_all" || baseModeInfo === "with_body")
+ ? { mode: "sentences", maxSentences: 4 }
+ : baseModeInfo;
+
+ const modeInfo =
+ baseModeInfo.mode === "sentences" && cappedModeInfo.mode === "sentences"
+ ? { mode: "sentences", maxSentences: Math.min(baseModeInfo.maxSentences, cappedModeInfo.maxSentences) }
+ : cappedModeInfo;
+
  const nextEntry = speechStack.pop();
  updateStackInfo();
 
@@ -770,24 +788,15 @@
  continue;
  }
  spokenKeysInSession.add(nextEntry.key);
-
- const baseModeInfo = getSpeechMode();
-        const stackCount = speechStack.length;
-        const modeInfo =
-          stackCount >= 6
-            ? { mode: "sentences", maxSentences: 3 }
-            : stackCount >= 3 && (baseModeInfo === "intro_all" || baseModeInfo === "with_body")
-            ? { mode: "sentences", maxSentences: 4 }
-            : baseModeInfo;
-        const osmSentenceCount =
-          modeInfo === "intro_all" ? 4 : modeInfo === "with_body" ? 5 : modeInfo.maxSentences;
+ const osmSentenceCount =
+ modeInfo === "intro_all" ? 4 : modeInfo === "with_body" ? 5 : modeInfo.maxSentences;
 
  if (nextEntry.source === "osm") {
-          const message = buildOsmSpeechText(nextEntry.spot, osmSentenceCount, entryRole);
-          pinArticleOnMap({ ...nextEntry.spot, title: nextEntry.title, key: nextEntry.key }, entryRole);
-          speakText(message, nextEntry.title, "", { epoch, role: entryRole });
-          return;
-        }
+ const message = buildOsmSpeechText(nextEntry.spot, osmSentenceCount, entryRole);
+ pinArticleOnMap({ ...nextEntry.spot, title: nextEntry.title, key: nextEntry.key }, entryRole);
+ speakText(message, nextEntry.title, "", { epoch, role: entryRole });
+ return;
+ }
 
  const wikiUrl = buildWikipediaUrl(nextEntry.pageid);
 
@@ -1313,18 +1322,18 @@ out center 25;
  );
 
  if (meta && typeof meta.lat === "number" && typeof meta.lon === "number") {
-        const distKm = getDistanceMeters(lat, lng, meta.lat, meta.lon) / 1000;
-        if (distKm > 50) {
-          return { action: "trivia", relevance: "low", distKm };
-        }
-        if (distKm <= 15 && hasContextHit) {
-          return { action: "keep", relevance: "high", distKm };
-        }
-        if (distKm <= 10) {
-          return { action: "keep", relevance: "medium", distKm };
-        }
-        return { action: "trivia", relevance: "medium", distKm };
-      }
+ const distKm = getDistanceMeters(lat, lng, meta.lat, meta.lon) / 1000;
+ if (distKm > 50) {
+ return { action: "trivia", relevance: "low", distKm };
+ }
+ if (distKm <= 15 && hasContextHit) {
+ return { action: "keep", relevance: "high", distKm };
+ }
+ if (distKm <= 10) {
+ return { action: "keep", relevance: "medium", distKm };
+ }
+ return { action: "trivia", relevance: "medium", distKm };
+ }
 
  if (hasContextHit) {
  return { action: "keep", relevance: "medium", distKm: null };
@@ -1663,18 +1672,21 @@ out center 25;
 
  const virtualBatch = [
  ...placeEntries.slice(0, 2),
-          ...osmEntries.slice(0, 2),
-          ...wikiFacilityEntries.slice(0, 4)
+ ...osmEntries.slice(0, 2),
+ ...wikiFacilityEntries.slice(0, 4)
  ];
  if (virtualBatch.length > 0 && !isStopped && epoch === sessionEpoch) {
  // 実案内を先に読めるよう、スタックの下側（後からpopされる位置）へ差し込む
  const existing = [...speechStack];
  const reversed = [...virtualBatch].reverse();
  speechStack = [];
+ let vAdded = 0;
  for (const entry of reversed) {
  if (spokenKeysInSession.has(entry.key)) continue;
  speechStack.push(entry);
+ vAdded += 1;
  }
+ lastSearchBatchCount = Math.max(lastSearchBatchCount, vAdded);
  for (const item of existing) {
  if (!speechStack.some((v) => v.key === item.key)) {
  speechStack.push(item);
@@ -2245,13 +2257,13 @@ out center 25;
  let mapLayerMode = "both"; // "real" | "virtual" | "both"
  let mapFollowEnabled = false;
 
-    const realLayerGroup = typeof L !== "undefined" ? L.layerGroup() : null;
-    const virtualLayerGroup = typeof L !== "undefined" ? L.layerGroup() : null;
-    const realPinsGroup = typeof L !== "undefined" ? L.layerGroup() : null;
-    const virtualPinsGroup = typeof L !== "undefined" ? L.layerGroup() : null;
-    const pinnedArticleKeys = new Set();
-    let startRealLat = null;
-    let startRealLng = null;
+ const realLayerGroup = typeof L !== "undefined" ? L.layerGroup() : null;
+ const virtualLayerGroup = typeof L !== "undefined" ? L.layerGroup() : null;
+ const realPinsGroup = typeof L !== "undefined" ? L.layerGroup() : null;
+ const virtualPinsGroup = typeof L !== "undefined" ? L.layerGroup() : null;
+ const pinnedArticleKeys = new Set();
+ let startRealLat = null;
+ let startRealLng = null;
 
  const realTrackCoords = [];
  const virtualTrackCoords = [];
@@ -2301,67 +2313,67 @@ out center 25;
  if (bothBtn) bothBtn.className = mode === "both" ? "" : "secondary";
 
  if (!routeMap || !realLayerGroup || !virtualLayerGroup) return;
-      const showReal = mode === "real" || mode === "both";
-      const showVirtual = mode === "virtual" || mode === "both";
+ const showReal = mode === "real" || mode === "both";
+ const showVirtual = mode === "virtual" || mode === "both";
 
-      const toggleGroup = (grp, show) => {
-        if (!grp) return;
-        if (show && !routeMap.hasLayer(grp)) grp.addTo(routeMap);
-        else if (!show && routeMap.hasLayer(grp)) routeMap.removeLayer(grp);
-      };
+ const toggleGroup = (grp, show) => {
+ if (!grp) return;
+ if (show && !routeMap.hasLayer(grp)) grp.addTo(routeMap);
+ else if (!show && routeMap.hasLayer(grp)) routeMap.removeLayer(grp);
+ };
 
-      toggleGroup(realLayerGroup, showReal);
-      toggleGroup(realPinsGroup, showReal);
-      toggleGroup(virtualLayerGroup, showVirtual);
-      toggleGroup(virtualPinsGroup, showVirtual);
+ toggleGroup(realLayerGroup, showReal);
+ toggleGroup(realPinsGroup, showReal);
+ toggleGroup(virtualLayerGroup, showVirtual);
+ toggleGroup(virtualPinsGroup, showVirtual);
 
-      if (mode === "real" && lastKnownLat !== null && lastKnownLng !== null) {
-        routeMap.panTo([lastKnownLat, lastKnownLng], { animate: true });
-      } else if (mode === "virtual") {
-        const vLast = virtualTrackCoords[virtualTrackCoords.length - 1];
-        if (vLast) routeMap.panTo(vLast, { animate: true });
-      }
+ if (mode === "real" && lastKnownLat !== null && lastKnownLng !== null) {
+ routeMap.panTo([lastKnownLat, lastKnownLng], { animate: true });
+ } else if (mode === "virtual") {
+ const vLast = virtualTrackCoords[virtualTrackCoords.length - 1];
+ if (vLast) routeMap.panTo(vLast, { animate: true });
+ }
  }
 
  function updateMapSummary() {
-      const el = document.getElementById("mapSummary");
-      if (!el) return;
-      let straightText = "";
-      if (startRealLat !== null && startRealLng !== null && lastKnownLat !== null && lastKnownLng !== null) {
-        const straightM = Math.round(getDistanceMeters(startRealLat, startRealLng, lastKnownLat, lastKnownLng));
-        straightText = `・開始地点から${straightM}m`;
-      }
-      el.textContent =
-        `現実：${realTrackCoords.length}点（累計${Math.round(totalWalkedMeters)}m${straightText}）／ 仮想：${virtualTrackCoords.length}点（${virtualLabel}）`;
-    }
+ const el = document.getElementById("mapSummary");
+ if (!el) return;
+ let straightText = "";
+ if (startRealLat !== null && startRealLng !== null && lastKnownLat !== null && lastKnownLng !== null) {
+ const straightM = Math.round(getDistanceMeters(startRealLat, startRealLng, lastKnownLat, lastKnownLng));
+ straightText = `・開始地点から${straightM}m`;
+ }
+ el.textContent =
+ `現実：${realTrackCoords.length}点（累計${Math.round(totalWalkedMeters)}m${straightText}）／ 仮想：${virtualTrackCoords.length}点（${virtualLabel}）`;
+ }
 
-    function pinArticleOnMap(entry, role = "real") {
-      if (!routeMap || typeof L === "undefined" || !entry) return;
-      const lat = entry.lat;
-      const lng = entry.lon ?? entry.lng;
-      if (typeof lat !== "number" || typeof lng !== "number") return;
-      const pinKey = `${role}-${entry.key || entry.title}`;
-      if (pinnedArticleKeys.has(pinKey)) return;
-      pinnedArticleKeys.add(pinKey);
+ function pinArticleOnMap(entry, role = "real") {
+ if (!routeMap || typeof L === "undefined" || !entry) return;
+ const lat = entry.lat;
+ const lng = entry.lon ?? entry.lng;
+ if (typeof lat !== "number" || typeof lng !== "number") return;
+ const pinKey = `${role}-${entry.key || entry.title}`;
+ if (pinnedArticleKeys.has(pinKey)) return;
+ pinnedArticleKeys.add(pinKey);
 
-      const group = role === "virtual" ? virtualPinsGroup : realPinsGroup;
-      if (!group) return;
-      const isVirt = role === "virtual";
-      const marker = L.circleMarker([lat, lng], {
-        radius: 6,
-        color: isVirt ? "#9a3412" : "#1e40af",
-        fillColor: isVirt ? "#fb923c" : "#60a5fa",
-        fillOpacity: 0.92,
-        weight: 2
-      });
-      const safeTitle = String(entry.title || "").replace(/</g, "&lt;");
-      const urlHtml = entry.pageid
-        ? `<br><a href="${buildWikipediaUrl(entry.pageid)}" target="_blank" rel="noopener noreferrer">Wikipediaを開く</a>`
-        : "";
-      marker.bindPopup(`<strong>${safeTitle}</strong>${urlHtml}`);
-      marker.bindTooltip(safeTitle);
-      marker.addTo(group);
-    }
+ const group = role === "virtual" ? virtualPinsGroup : realPinsGroup;
+ if (!group) return;
+ const isVirt = role === "virtual";
+ const marker = L.circleMarker([lat, lng], {
+ radius: 6,
+ color: isVirt ? "#9a3412" : "#1e40af",
+ fillColor: isVirt ? "#fb923c" : "#60a5fa",
+ fillOpacity: 0.92,
+ weight: 2
+ });
+ const safeTitle = String(entry.title || "").replace(/</g, "&lt;");
+ const urlHtml = entry.pageid
+ ? `<br><a href="${buildWikipediaUrl(entry.pageid)}" target="_blank" rel="noopener noreferrer">Wikipediaを開く</a>`
+ : "";
+ marker.bindPopup(`<strong>${safeTitle}</strong>${urlHtml}`);
+ marker.bindTooltip(safeTitle);
+ marker.addTo(group);
+ }
 
  function initRouteMap() {
  const container = document.getElementById("routeMap");
@@ -2374,15 +2386,15 @@ out center 25;
  virtualPolyline = L.polyline([], { color: "#d97706", weight: 4, dashArray: "6,6" }).addTo(virtualLayerGroup);
 
  routeMap.on("dragstart", () => {
-        if (mapFollowEnabled) {
-          mapFollowEnabled = false;
-          const cb = document.getElementById("mapFollowCheckbox");
-          if (cb) cb.checked = false;
-        }
-      });
-      applyMapLayerMode(mapLayerMode);
-      updateMapSummary();
-    }
+ if (mapFollowEnabled) {
+ mapFollowEnabled = false;
+ const cb = document.getElementById("mapFollowCheckbox");
+ if (cb) cb.checked = false;
+ }
+ });
+ applyMapLayerMode(mapLayerMode);
+ updateMapSummary();
+ }
 
  function recordRealMapPosition(lat, lng) {
  if (!routeMap || typeof L === "undefined") return;
@@ -2394,14 +2406,14 @@ out center 25;
  }
 
  if (startRealLat === null || startRealLng === null) {
-        startRealLat = lat;
-        startRealLng = lng;
-      }
-      if (!realStartMarker) {
-        realStartMarker = L.circleMarker(pt, { radius: 7, color: "#059669", fillColor: "#10b981", fillOpacity: 0.9 })
-          .bindTooltip("現実スタート")
-          .addTo(realLayerGroup);
-      }
+ startRealLat = lat;
+ startRealLng = lng;
+ }
+ if (!realStartMarker) {
+ realStartMarker = L.circleMarker(pt, { radius: 7, color: "#059669", fillColor: "#10b981", fillOpacity: 0.9 })
+ .bindTooltip("現実スタート")
+ .addTo(realLayerGroup);
+ }
  if (!realCurrentMarker) {
  realCurrentMarker = L.circleMarker(pt, { radius: 8, color: "#1d4ed8", fillColor: "#3b82f6", fillOpacity: 0.95 })
  .bindTooltip("現実現在地")
@@ -2494,15 +2506,15 @@ out center 25;
  virtualRadiusCircle = null;
  }
  if (!keepVirtualAnchor && virtualAnchorMarker && virtualLayerGroup) {
-        virtualLayerGroup.removeLayer(virtualAnchorMarker);
-        virtualAnchorMarker = null;
-      }
-      if (realPinsGroup) realPinsGroup.clearLayers();
-      if (virtualPinsGroup) virtualPinsGroup.clearLayers();
-      pinnedArticleKeys.clear();
-      startRealLat = null;
-      startRealLng = null;
-      updateMapSummary();
+ virtualLayerGroup.removeLayer(virtualAnchorMarker);
+ virtualAnchorMarker = null;
+ }
+ if (realPinsGroup) realPinsGroup.clearLayers();
+ if (virtualPinsGroup) virtualPinsGroup.clearLayers();
+ pinnedArticleKeys.clear();
+ startRealLat = null;
+ startRealLng = null;
+ updateMapSummary();
  }
 
  function handlePosition(pos) {
@@ -2576,6 +2588,7 @@ out center 25;
 
  spokenKeysInSession.clear();
  speechStack = [];
+ lastSearchBatchCount = 0;
  resetRouteMapTracks(true);
  skipRequested = false;
  lastSearchLat = null;
@@ -2945,16 +2958,16 @@ out center 25;
  mapFollowEnabled = Boolean(e.target.checked);
  });
  document.getElementById("mapCenterNowBtn")?.addEventListener("click", () => {
-      if (!routeMap) return;
-      if (mapLayerMode === "virtual") {
-        const vLast = virtualTrackCoords[virtualTrackCoords.length - 1];
-        if (vLast) routeMap.panTo(vLast, { animate: true });
-      } else if (lastKnownLat !== null && lastKnownLng !== null) {
-        routeMap.panTo([lastKnownLat, lastKnownLng], { animate: true });
-      }
-    });
+ if (!routeMap) return;
+ if (mapLayerMode === "virtual") {
+ const vLast = virtualTrackCoords[virtualTrackCoords.length - 1];
+ if (vLast) routeMap.panTo(vLast, { animate: true });
+ } else if (lastKnownLat !== null && lastKnownLng !== null) {
+ routeMap.panTo([lastKnownLat, lastKnownLng], { animate: true });
+ }
+ });
 
-    document.getElementById("mapFitBtn")?.addEventListener("click", () => {
+ document.getElementById("mapFitBtn")?.addEventListener("click", () => {
  if (!routeMap || typeof L === "undefined") return;
  const pts = [];
  if (mapLayerMode === "real" || mapLayerMode === "both") pts.push(...realTrackCoords);
