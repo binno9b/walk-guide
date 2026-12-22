@@ -115,9 +115,121 @@
  margin-top: 8px;
  font-size: 13px;
  }
- </style>
+     .floating-lock-btn {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 9990;
+      font-size: 13px;
+      padding: 9px 14px;
+      margin: 0;
+      border: none;
+      border-radius: 999px;
+      background: rgba(17, 24, 39, 0.86);
+      color: #f9fafb;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+    }
+    .floating-lock-btn:hover {
+      background: rgba(17, 24, 39, 0.96);
+    }
+    .screen-lock-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 48px 24px 56px;
+      background: rgba(15, 23, 42, 0.88);
+      color: #f8fafc;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    .screen-lock-overlay.active {
+      display: flex;
+    }
+    .lock-status-box {
+      text-align: center;
+      max-width: 420px;
+      opacity: 0.92;
+    }
+    .lock-status-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .lock-status-line {
+      font-size: 14px;
+      color: #cbd5e1;
+      margin: 4px 0;
+      word-break: break-all;
+    }
+    .lock-unlock-area {
+      width: 100%;
+      max-width: 340px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .lock-hold-btn {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      padding: 18px 20px;
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      border-radius: 14px;
+      background: #1f2937;
+      color: #f9fafb;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      cursor: pointer;
+    }
+    .lock-hold-progress {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0%;
+      background: rgba(37, 99, 235, 0.72);
+      pointer-events: none;
+      transition: none;
+    }
+    .lock-hold-label {
+      position: relative;
+      z-index: 1;
+    }
+    .lock-hint {
+      font-size: 12px;
+      color: #94a3b8;
+      text-align: center;
+    }
+</style>
 </head>
 <body>
+  <button id="floatingLockBtn" class="floating-lock-btn" type="button" aria-label="画面ロック">画面ロック</button>
+
+  <div id="screenLockOverlay" class="screen-lock-overlay" role="dialog" aria-modal="true" aria-label="誤タップ防止ロック中">
+    <div class="lock-status-box">
+      <div class="lock-status-title">画面ロック中（誤タップ防止）</div>
+      <div id="lockStatusText" class="lock-status-line">状態：待機中</div>
+      <div id="lockStackText" class="lock-status-line">待機スタック：0件</div>
+      <div id="lockCoordsText" class="lock-status-line">現在地：未取得</div>
+    </div>
+    <div class="lock-unlock-area">
+      <button id="unlockHoldBtn" class="lock-hold-btn" type="button">
+        <span id="unlockHoldProgress" class="lock-hold-progress"></span>
+        <span id="unlockHoldLabel" class="lock-hold-label">長押しで解除（1.3秒）</span>
+      </button>
+      <div class="lock-hint">ポケット内の擦れで外れにくいよう長押し解除にしています。音声案内は継続します。</div>
+    </div>
+  </div>
+
  <h2>街歩き音声ガイド（全機能統合版）</h2>
 
  <div class="card">
@@ -1311,30 +1423,30 @@ out center 25;
  return metaMap;
  }
 
-    // 関連語句枠向けの簡易人物記事判定（ゆかりの地・史跡・記念碑などは残す）
-    function isLikelyPersonArticle(item, targetName = "", contextPlaces = []) {
-      const title = (item?.title || "").trim();
-      const snippet = (item?.snippet || "").replace(/<[^>]+>/g, " ").trim();
-      if (!title) return false;
+ // 関連語句枠向けの簡易人物記事判定（ゆかりの地・史跡・記念碑などは残す）
+ function isLikelyPersonArticle(item, targetName = "", contextPlaces = []) {
+ const title = (item?.title || "").trim();
+ const snippet = (item?.snippet || "").replace(/<[^>]+>/g, " ").trim();
+ if (!title) return false;
 
-      const placeOrMonumentPattern = /(通り|街道|道路|線|坂|橋|駅|公園|神社|寺院|寺|城|跡|碑|記念|館|堂|島|川|山|町|村|区|市|宿|商店街|霊園|墓地)/;
-      if (placeOrMonumentPattern.test(title)) return false;
+ const placeOrMonumentPattern = /(通り|街道|道路|線|坂|橋|駅|公園|神社|寺院|寺|城|跡|碑|記念|館|堂|島|川|山|町|村|区|市|宿|商店街|霊園|墓地)/;
+ if (placeOrMonumentPattern.test(title)) return false;
 
-      const personSnippetPattern = /(日本の政治家|日本の俳優|日本の女優|日本のタレント|日本の歌手|日本の作家|日本の小説家|日本の漫画家|日本の写真家|日本の実業家|日本の軍人|日本の僧|プロ野球選手|サッカー選手|元プロ野球|元サッカー|アナウンサー|キャスター|アイドル|モデル|グラビア|力士|棋士|年生まれ|生没年|出身のプロ|人物。)/;
-      const hasPersonSnippet = personSnippetPattern.test(snippet);
+ const personSnippetPattern = /(日本の政治家|日本の俳優|日本の女優|日本のタレント|日本の歌手|日本の作家|日本の小説家|日本の漫画家|日本の写真家|日本の実業家|日本の軍人|日本の僧|プロ野球選手|サッカー選手|元プロ野球|元サッカー|アナウンサー|キャスター|アイドル|モデル|グラビア|力士|棋士|年生まれ|生没年|出身のプロ|人物。)/;
+ const hasPersonSnippet = personSnippetPattern.test(snippet);
 
-      const hasExplicitTie =
-        (targetName && (snippet.includes(`${targetName}出身`) || snippet.includes(`${targetName}ゆかり`) || snippet.includes(`${targetName}在住`))) ||
-        contextPlaces.some((p) => p && (snippet.includes(`${p}出身`) || snippet.includes(`${p}ゆかり`)));
+ const hasExplicitTie =
+ (targetName && (snippet.includes(`${targetName}出身`) || snippet.includes(`${targetName}ゆかり`) || snippet.includes(`${targetName}在住`))) ||
+ contextPlaces.some((p) => p && (snippet.includes(`${p}出身`) || snippet.includes(`${p}ゆかり`)));
 
-      if (hasPersonSnippet && !hasExplicitTie) return true;
+ if (hasPersonSnippet && !hasExplicitTie) return true;
 
-      const foreignNamePattern =
-        /^(?:[A-Z][a-z]+|[Ａ-Ｚ][ａ-ｚ]+)(?:\s+(?:[A-Z][a-z]+|[Ａ-Ｚ][ａ-ｚ]+))+$/u;
-      if (foreignNamePattern.test(title) && hasPersonSnippet) return true;
+ const foreignNamePattern =
+ /^(?:[A-Z][a-z]+|[Ａ-Ｚ][ａ-ｚ]+)(?:\s+(?:[A-Z][a-z]+|[Ａ-Ｚ][ａ-ｚ]+))+$/u;
+ if (foreignNamePattern.test(title) && hasPersonSnippet) return true;
 
-      return false;
-    }
+ return false;
+ }
 
  function evaluatePlaceRelevance(item, targetName, meta, contextPlaces, lat, lng) {
  if (meta?.isDisambiguation) {
@@ -1895,7 +2007,7 @@ out center 25;
  }
 
  if (isLikelyPersonArticle(item, placeName, contextPlaces)) continue;
-          const titleMatchesContext =
+ const titleMatchesContext =
  item.title.includes(placeName) ||
  contextPlaces.some((p) => p && item.title.includes(p));
 
@@ -2042,7 +2154,7 @@ out center 25;
  }
 
  if (isLikelyPersonArticle(item, road.name, contextPlaces)) continue;
-          const titleMatchesContext =
+ const titleMatchesContext =
  item.title.includes(road.name) ||
  contextPlaces.some((p) => p && item.title.includes(p));
 
@@ -3011,6 +3123,123 @@ out center 25;
  routeMap.fitBounds(L.latLngBounds(pts), { padding: [24, 24], maxZoom: 16 });
  }
  });
+
+
+ // 手動誤タップ防止ロック（長押し解除）
+ (function initScreenLock() {
+ const UNLOCK_HOLD_MS = 1300;
+ const floatingLockBtn = document.getElementById("floatingLockBtn");
+ const overlay = document.getElementById("screenLockOverlay");
+ const holdBtn = document.getElementById("unlockHoldBtn");
+ const progressEl = document.getElementById("unlockHoldProgress");
+ const labelEl = document.getElementById("unlockHoldLabel");
+ const lockStatusText = document.getElementById("lockStatusText");
+ const lockStackText = document.getElementById("lockStackText");
+ const lockCoordsText = document.getElementById("lockCoordsText");
+
+ if (!floatingLockBtn || !overlay || !holdBtn || !progressEl || !labelEl) return;
+
+ let isLocked = false;
+ let holdStartTime = 0;
+ let rafId = null;
+ let activePointerId = null;
+
+ function syncLockSummary() {
+ if (lockStatusText && statusEl) lockStatusText.textContent = statusEl.textContent;
+ if (lockStackText && stackInfoEl) lockStackText.textContent = stackInfoEl.textContent;
+ if (lockCoordsText && coordsEl) lockCoordsText.textContent = coordsEl.textContent;
+ }
+
+ function setUnderlyingInert(locked) {
+ const children = [...document.body.children];
+ for (const el of children) {
+ if (el === overlay || el === floatingLockBtn) continue;
+ try {
+ el.inert = locked;
+ } catch (_) {
+ el.setAttribute("aria-hidden", locked ? "true" : "false");
+ }
+ }
+ }
+
+ function resetHold() {
+ if (rafId !== null) {
+ cancelAnimationFrame(rafId);
+ rafId = null;
+ }
+ holdStartTime = 0;
+ activePointerId = null;
+ progressEl.style.width = "0%";
+ labelEl.textContent = "長押しで解除（1.3秒）";
+ }
+
+ function lockScreen() {
+ isLocked = true;
+ resetHold();
+ syncLockSummary();
+ overlay.classList.add("active");
+ floatingLockBtn.style.display = "none";
+ setUnderlyingInert(true);
+ if (typeof addLog === "function") {
+ addLog("画面ロックを有効化しました（長押し1.3秒で解除）。");
+ }
+ }
+
+ function unlockScreen() {
+ isLocked = false;
+ resetHold();
+ overlay.classList.remove("active");
+ floatingLockBtn.style.display = "";
+ setUnderlyingInert(false);
+ if (typeof addLog === "function") {
+ addLog("画面ロックを解除しました。");
+ }
+ }
+
+ function tickHold() {
+ if (!isLocked || holdStartTime === 0) return;
+ const elapsed = performance.now() - holdStartTime;
+ const ratio = Math.min(1, elapsed / UNLOCK_HOLD_MS);
+ progressEl.style.width = `${(ratio * 100).toFixed(1)}%`;
+ const remainSec = Math.max(0.1, ((UNLOCK_HOLD_MS - elapsed) / 1000)).toFixed(1);
+ labelEl.textContent = ratio >= 1 ? "解除中…" : `そのまま長押し…（あと${remainSec}秒）`;
+
+ if (ratio >= 1) {
+ unlockScreen();
+ return;
+ }
+ rafId = requestAnimationFrame(tickHold);
+ }
+
+ floatingLockBtn.addEventListener("click", lockScreen);
+
+ holdBtn.addEventListener("pointerdown", (e) => {
+ if (!isLocked) return;
+ e.preventDefault();
+ activePointerId = e.pointerId;
+ try {
+ holdBtn.setPointerCapture(e.pointerId);
+ } catch (_) {}
+ holdStartTime = performance.now();
+ if (rafId !== null) cancelAnimationFrame(rafId);
+ rafId = requestAnimationFrame(tickHold);
+ });
+
+ const endHold = (e) => {
+ if (activePointerId !== null && e && e.pointerId !== activePointerId) return;
+ if (!isLocked) return;
+ resetHold();
+ };
+
+ holdBtn.addEventListener("pointerup", endHold);
+ holdBtn.addEventListener("pointercancel", endHold);
+ holdBtn.addEventListener("lostpointercapture", endHold);
+
+ const syncTimer = setInterval(() => {
+ if (isLocked) syncLockSummary();
+ }, 1500);
+ window.addEventListener("beforeunload", () => clearInterval(syncTimer));
+ })();
 
  initRouteMap();
  updateVirtualInfo();
