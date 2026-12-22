@@ -258,7 +258,7 @@
  <option value="gsi_std">地理院 標準地図</option>
  <option value="osm" selected>OpenStreetMap</option>
  </select>
- <label><input id="mapFollowCheckbox" type="checkbox" /> 現在地に追従</label>
+ <label><input id="mapFollowCheckbox" type="checkbox" checked /> 現在地に追従</label>
  <button id="mapCenterNowBtn" class="secondary" type="button" style="margin-bottom:0; font-size:12px; padding:5px 10px;">現在地へ戻す</button>
  <span id="mapSummary" class="subinfo">現実：0点（0m）／ 仮想：0点（0m）</span>
  </div>
@@ -2255,7 +2255,7 @@ out center 25;
  let routeMap = null;
  let mapBaseLayer = null;
  let mapLayerMode = "both"; // "real" | "virtual" | "both"
- let mapFollowEnabled = false;
+ let mapFollowEnabled = true;
 
  const realLayerGroup = typeof L !== "undefined" ? L.layerGroup() : null;
  const virtualLayerGroup = typeof L !== "undefined" ? L.layerGroup() : null;
@@ -2958,14 +2958,17 @@ out center 25;
  mapFollowEnabled = Boolean(e.target.checked);
  });
  document.getElementById("mapCenterNowBtn")?.addEventListener("click", () => {
- if (!routeMap) return;
- if (mapLayerMode === "virtual") {
- const vLast = virtualTrackCoords[virtualTrackCoords.length - 1];
- if (vLast) routeMap.panTo(vLast, { animate: true });
- } else if (lastKnownLat !== null && lastKnownLng !== null) {
- routeMap.panTo([lastKnownLat, lastKnownLng], { animate: true });
- }
- });
+      if (!routeMap) return;
+      mapFollowEnabled = true;
+      const cb = document.getElementById("mapFollowCheckbox");
+      if (cb) cb.checked = true;
+      if (mapLayerMode === "virtual") {
+        const vLast = virtualTrackCoords[virtualTrackCoords.length - 1];
+        if (vLast) routeMap.panTo(vLast, { animate: true });
+      } else if (lastKnownLat !== null && lastKnownLng !== null) {
+        routeMap.panTo([lastKnownLat, lastKnownLng], { animate: true });
+      }
+    });
 
  document.getElementById("mapFitBtn")?.addEventListener("click", () => {
  if (!routeMap || typeof L === "undefined") return;
