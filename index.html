@@ -1329,7 +1329,8 @@ out center 25;
 
       if (hasPersonSnippet && !hasExplicitTie) return true;
 
-      const foreignNamePattern = /^[A-ZＡ-Ｚ][a-zａ-z]+(?:\s+[A-ZＡ-Ｚ][a-zａ-z]+)+$|^[^\s・／()（）]{1,12}[・･][^\s・／()（）]{1,12}$/;
+      const foreignNamePattern =
+        /^(?:[A-Z][a-z]+|[Ａ-Ｚ][ａ-ｚ]+)(?:\s+(?:[A-Z][a-z]+|[Ａ-Ｚ][ａ-ｚ]+))+$/u;
       if (foreignNamePattern.test(title) && hasPersonSnippet) return true;
 
       return false;
