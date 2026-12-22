@@ -133,11 +133,11 @@
  <label for="sentenceCountSelect"><strong>読み上げ分量：</strong></label>
  <select id="sentenceCountSelect">
  <option value="1">概要1文（サクッと短め）</option>
-          <option value="2">概要2文（軽め）</option>
-          <option value="3">概要3文（標準）</option>
-          <option value="4">概要4文（ややしっかり）</option>
-          <option value="intro_all" selected>概要全文</option>
-          <option value="with_body">概要全文＋続き</option>
+ <option value="2">概要2文（軽め）</option>
+ <option value="3">概要3文（標準）</option>
+ <option value="4">概要4文（ややしっかり）</option>
+ <option value="intro_all" selected>概要全文</option>
+ <option value="with_body">概要全文＋続き</option>
  </select>
  </div>
  <div class="control-item">
@@ -1311,6 +1311,30 @@ out center 25;
  return metaMap;
  }
 
+    // 関連語句枠向けの簡易人物記事判定（ゆかりの地・史跡・記念碑などは残す）
+    function isLikelyPersonArticle(item, targetName = "", contextPlaces = []) {
+      const title = (item?.title || "").trim();
+      const snippet = (item?.snippet || "").replace(/<[^>]+>/g, " ").trim();
+      if (!title) return false;
+
+      const placeOrMonumentPattern = /(通り|街道|道路|線|坂|橋|駅|公園|神社|寺院|寺|城|跡|碑|記念|館|堂|島|川|山|町|村|区|市|宿|商店街|霊園|墓地)/;
+      if (placeOrMonumentPattern.test(title)) return false;
+
+      const personSnippetPattern = /(日本の政治家|日本の俳優|日本の女優|日本のタレント|日本の歌手|日本の作家|日本の小説家|日本の漫画家|日本の写真家|日本の実業家|日本の軍人|日本の僧|プロ野球選手|サッカー選手|元プロ野球|元サッカー|アナウンサー|キャスター|アイドル|モデル|グラビア|力士|棋士|年生まれ|生没年|出身のプロ|人物。)/;
+      const hasPersonSnippet = personSnippetPattern.test(snippet);
+
+      const hasExplicitTie =
+        (targetName && (snippet.includes(`${targetName}出身`) || snippet.includes(`${targetName}ゆかり`) || snippet.includes(`${targetName}在住`))) ||
+        contextPlaces.some((p) => p && (snippet.includes(`${p}出身`) || snippet.includes(`${p}ゆかり`)));
+
+      if (hasPersonSnippet && !hasExplicitTie) return true;
+
+      const foreignNamePattern = /^[A-ZＡ-Ｚ][a-zａ-z]+(?:\s+[A-ZＡ-Ｚ][a-zａ-z]+)+$|^[^\s・／()（）]{1,12}[・･][^\s・／()（）]{1,12}$/;
+      if (foreignNamePattern.test(title) && hasPersonSnippet) return true;
+
+      return false;
+    }
+
  function evaluatePlaceRelevance(item, targetName, meta, contextPlaces, lat, lng) {
  if (meta?.isDisambiguation) {
  return { action: "drop", reason: "曖昧さ回避" };
@@ -1869,7 +1893,8 @@ out center 25;
  continue;
  }
 
- const titleMatchesContext =
+ if (isLikelyPersonArticle(item, placeName, contextPlaces)) continue;
+          const titleMatchesContext =
  item.title.includes(placeName) ||
  contextPlaces.some((p) => p && item.title.includes(p));
 
@@ -2015,7 +2040,8 @@ out center 25;
  continue;
  }
 
- const titleMatchesContext =
+ if (isLikelyPersonArticle(item, road.name, contextPlaces)) continue;
+          const titleMatchesContext =
  item.title.includes(road.name) ||
  contextPlaces.some((p) => p && item.title.includes(p));
 
@@ -2958,17 +2984,17 @@ out center 25;
  mapFollowEnabled = Boolean(e.target.checked);
  });
  document.getElementById("mapCenterNowBtn")?.addEventListener("click", () => {
-      if (!routeMap) return;
-      mapFollowEnabled = true;
-      const cb = document.getElementById("mapFollowCheckbox");
-      if (cb) cb.checked = true;
-      if (mapLayerMode === "virtual") {
-        const vLast = virtualTrackCoords[virtualTrackCoords.length - 1];
-        if (vLast) routeMap.panTo(vLast, { animate: true });
-      } else if (lastKnownLat !== null && lastKnownLng !== null) {
-        routeMap.panTo([lastKnownLat, lastKnownLng], { animate: true });
-      }
-    });
+ if (!routeMap) return;
+ mapFollowEnabled = true;
+ const cb = document.getElementById("mapFollowCheckbox");
+ if (cb) cb.checked = true;
+ if (mapLayerMode === "virtual") {
+ const vLast = virtualTrackCoords[virtualTrackCoords.length - 1];
+ if (vLast) routeMap.panTo(vLast, { animate: true });
+ } else if (lastKnownLat !== null && lastKnownLng !== null) {
+ routeMap.panTo([lastKnownLat, lastKnownLng], { animate: true });
+ }
+ });
 
  document.getElementById("mapFitBtn")?.addEventListener("click", () => {
  if (!routeMap || typeof L === "undefined") return;
