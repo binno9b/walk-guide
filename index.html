@@ -677,13 +677,7 @@
  while (result !== prev) {
  prev = result;
  result = result.replace(parenPattern, "");
- }
-
- return result
- .replace(/[\s　]+/g, " ")
- .replace(/\s+([。．、，！？])/g, "$1")
- .replace(/([。．！？])[、，]+/g, "$1")
- .replace(/、{2,}/g, "、")
+ }/g, "、")
  .trim();
  }
 
