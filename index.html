@@ -210,6 +210,7 @@
  text-align: center;
  }
 </style>
+ <link rel="icon" href="data:," />
 </head>
 <body>
  <button id="floatingLockBtn" class="floating-lock-btn" type="button" aria-label="画面ロック">画面ロック</button>
@@ -684,13 +685,7 @@
  .trim();
  }
 
- return result
- .replace(/\s{2,}/g, " ")
- .replace(/\s+([。．、，！？])/g, "$1")
- .trim();
- }
-
- // 受け取った配列の「先頭要素」が最初に pop() されるよう、逆順でスタック末尾へ積む
+// 受け取った配列の「先頭要素」が最初に pop() されるよう、逆順でスタック末尾へ積む
  function pushBatchToStackInPopOrder(orderedEntries) {
  const reversed = [...orderedEntries].reverse();
  let added = 0;
