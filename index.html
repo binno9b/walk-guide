@@ -267,9 +267,9 @@
  <label for="distanceIntervalSelect"><strong>距離アナウンス：</strong></label>
  <select id="distanceIntervalSelect">
  <option value="0">オフ</option>
- <option value="100">100mごと</option>
+ <option value="100" selected>100mごと</option>
  <option value="250">250mごと</option>
- <option value="500" selected>500mごと</option>
+ <option value="500">500mごと</option>
  <option value="1000">1kmごと</option>
  <option value="1500">1.5kmごと</option>
  <option value="2000">2kmごと</option>
@@ -451,7 +451,7 @@
  const ELEVATION_ANNOUNCE_DELTA_METERS = 6; // 前回から6m以上高低差が出たら案内
 
  let totalWalkedMeters = 0;
- let nextDistanceMilestoneMeters = 500;
+ let nextDistanceMilestoneMeters = 100;
  let lastDistanceAnchorLat = null;
  let lastDistanceAnchorLng = null;
 
@@ -2663,6 +2663,17 @@ out center 25;
  updateMapSummary();
  }
 
+ function computeTrackDistanceMeters(coords = []) {
+ if (!Array.isArray(coords) || coords.length < 2) return 0;
+ let sum = 0;
+ for (let i = 1; i < coords.length; i += 1) {
+ const [lat1, lon1] = coords[i - 1];
+ const [lat2, lon2] = coords[i];
+ sum += getDistanceMeters(lat1, lon1, lat2, lon2);
+ }
+ return sum;
+ }
+
  function recordVirtualMapPosition(vLat, vLng) {
  if (!routeMap || typeof L === "undefined") return;
  const pt = [vLat, vLng];
@@ -2756,33 +2767,36 @@ out center 25;
  recordRealMapPosition(latitude, longitude);
  updateVirtualInfo(latitude, longitude);
 
- if (prevLat !== null && prevLng !== null) {
- const stepMeters = getDistanceMeters(prevLat, prevLng, latitude, longitude);
- // GPSの微小ブレや極端な瞬間ジャンプを除外して累計
- const maxPlausibleStep = Number.isFinite(accuracy) ? Math.max(80, accuracy * 2.5) : 120;
- if (stepMeters >= 3 && stepMeters <= maxPlausibleStep) {
- const prevBucket = Math.floor(totalWalkedMeters / 100);
- totalWalkedMeters += stepMeters;
- const nextBucket = Math.floor(totalWalkedMeters / 100);
- if (nextBucket > prevBucket) {
- addLog(`歩行距離累計：約${Math.round(totalWalkedMeters)}m（次アナウンス目安：${nextDistanceMilestoneMeters}m）`);
- }
- } else if (stepMeters > maxPlausibleStep) {
- addLog(`歩行距離スキップ（GPSジャンプ疑い ${Math.round(stepMeters)}m > 上限 ${Math.round(maxPlausibleStep)}m）`);
- }
+ const prevWalked = totalWalkedMeters;
+ const trackMeters = computeTrackDistanceMeters(realTrackCoords);
+ totalWalkedMeters = trackMeters;
+ updateMapSummary();
+
+ const stepMeters =
+ prevLat !== null && prevLng !== null
+ ? getDistanceMeters(prevLat, prevLng, latitude, longitude)
+ : 0;
+
+ if (Math.floor(totalWalkedMeters / 100) > Math.floor(prevWalked / 100)) {
+ addLog(`歩行距離累計（地図軌跡）：約${Math.round(totalWalkedMeters)}m（次アナウンス目安：${nextDistanceMilestoneMeters}m）`);
  }
 
  const interval = getDistanceIntervalMeters();
  if (interval > 0 && totalWalkedMeters >= nextDistanceMilestoneMeters) {
- const announcedMilestone = nextDistanceMilestoneMeters;
- while (totalWalkedMeters >= nextDistanceMilestoneMeters) {
- nextDistanceMilestoneMeters += interval;
- }
- const distEntry = createDistanceEntry(announcedMilestone);
- speechStack = speechStack.filter((item) => item.key !== distEntry.key);
+ const latestMilestone = Math.floor(totalWalkedMeters / interval) * interval;
+ const jumpedCount = Math.max(1, Math.floor((latestMilestone - nextDistanceMilestoneMeters) / interval) + 1);
+ nextDistanceMilestoneMeters = latestMilestone + interval;
+
+ // ワープ等で複数マイルストーンを跨いだ場合は最新の節目だけ採用し、連発を防止
+ const distEntry = createDistanceEntry(latestMilestone);
+ speechStack = speechStack.filter((item) => !String(item.key || "").startsWith("dist-"));
  speechStack.push(distEntry);
  updateStackInfo();
- addLog(`距離アナウンス：${distEntry.directSpeechText}（累計 約${Math.round(totalWalkedMeters)}m）`);
+ addLog(
+ jumpedCount > 1
+ ? `距離アナウンス（ワープ連発防止・${jumpedCount}区間分を最新${formatDistanceLabel(latestMilestone)}へ集約）：${distEntry.directSpeechText}（地図累計 約${Math.round(totalWalkedMeters)}m）`
+ : `距離アナウンス：${distEntry.directSpeechText}（地図累計 約${Math.round(totalWalkedMeters)}m／直前ステップ ${Math.round(stepMeters)}m）`
+ );
  if (!isPaused && !isSpeaking && !window.speechSynthesis?.speaking) {
  consumeNextSpeech(sessionEpoch);
  }
@@ -2845,7 +2859,7 @@ out center 25;
  virtualLastElevationLng = null;
  updateVirtualInfo(null, null);
  totalWalkedMeters = 0;
- nextDistanceMilestoneMeters = getDistanceIntervalMeters() || 500;
+ nextDistanceMilestoneMeters = getDistanceIntervalMeters() || 100;
  lastDistanceAnchorLat = null;
  lastDistanceAnchorLng = null;
  updateStackInfo();
@@ -2947,7 +2961,7 @@ out center 25;
  lastElevationLat = null;
  lastElevationLng = null;
  totalWalkedMeters = 0;
- nextDistanceMilestoneMeters = getDistanceIntervalMeters() || 500;
+ nextDistanceMilestoneMeters = getDistanceIntervalMeters() || 100;
  lastDistanceAnchorLat = null;
  lastDistanceAnchorLng = null;
  hasAnnouncedSearchingInBatch = false;
