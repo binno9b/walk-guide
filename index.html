@@ -115,120 +115,120 @@
  margin-top: 8px;
  font-size: 13px;
  }
-     .floating-lock-btn {
-      position: fixed;
-      top: 14px;
-      right: 14px;
-      z-index: 9990;
-      font-size: 13px;
-      padding: 9px 14px;
-      margin: 0;
-      border: none;
-      border-radius: 999px;
-      background: rgba(17, 24, 39, 0.86);
-      color: #f9fafb;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
-      cursor: pointer;
-      backdrop-filter: blur(4px);
-    }
-    .floating-lock-btn:hover {
-      background: rgba(17, 24, 39, 0.96);
-    }
-    .screen-lock-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 10000;
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      padding: 48px 24px 56px;
-      background: rgba(15, 23, 42, 0.88);
-      color: #f8fafc;
-      user-select: none;
-      -webkit-user-select: none;
-      touch-action: none;
-    }
-    .screen-lock-overlay.active {
-      display: flex;
-    }
-    .lock-status-box {
-      text-align: center;
-      max-width: 420px;
-      opacity: 0.92;
-    }
-    .lock-status-title {
-      font-size: 20px;
-      font-weight: 700;
-      margin-bottom: 8px;
-    }
-    .lock-status-line {
-      font-size: 14px;
-      color: #cbd5e1;
-      margin: 4px 0;
-      word-break: break-all;
-    }
-    .lock-unlock-area {
-      width: 100%;
-      max-width: 340px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 12px;
-    }
-    .lock-hold-btn {
-      position: relative;
-      overflow: hidden;
-      width: 100%;
-      padding: 18px 20px;
-      margin: 0;
-      font-size: 16px;
-      font-weight: 700;
-      border-radius: 14px;
-      background: #1f2937;
-      color: #f9fafb;
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      cursor: pointer;
-    }
-    .lock-hold-progress {
-      position: absolute;
-      left: 0;
-      top: 0;
-      bottom: 0;
-      width: 0%;
-      background: rgba(37, 99, 235, 0.72);
-      pointer-events: none;
-      transition: none;
-    }
-    .lock-hold-label {
-      position: relative;
-      z-index: 1;
-    }
-    .lock-hint {
-      font-size: 12px;
-      color: #94a3b8;
-      text-align: center;
-    }
+ .floating-lock-btn {
+ position: fixed;
+ top: 14px;
+ right: 14px;
+ z-index: 9990;
+ font-size: 13px;
+ padding: 9px 14px;
+ margin: 0;
+ border: none;
+ border-radius: 999px;
+ background: rgba(17, 24, 39, 0.86);
+ color: #f9fafb;
+ box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+ cursor: pointer;
+ backdrop-filter: blur(4px);
+ }
+ .floating-lock-btn:hover {
+ background: rgba(17, 24, 39, 0.96);
+ }
+ .screen-lock-overlay {
+ position: fixed;
+ inset: 0;
+ z-index: 10000;
+ display: none;
+ flex-direction: column;
+ align-items: center;
+ justify-content: space-between;
+ padding: 48px 24px 56px;
+ background: rgba(15, 23, 42, 0.88);
+ color: #f8fafc;
+ user-select: none;
+ -webkit-user-select: none;
+ touch-action: none;
+ }
+ .screen-lock-overlay.active {
+ display: flex;
+ }
+ .lock-status-box {
+ text-align: center;
+ max-width: 420px;
+ opacity: 0.92;
+ }
+ .lock-status-title {
+ font-size: 20px;
+ font-weight: 700;
+ margin-bottom: 8px;
+ }
+ .lock-status-line {
+ font-size: 14px;
+ color: #cbd5e1;
+ margin: 4px 0;
+ word-break: break-all;
+ }
+ .lock-unlock-area {
+ width: 100%;
+ max-width: 340px;
+ display: flex;
+ flex-direction: column;
+ align-items: center;
+ gap: 12px;
+ }
+ .lock-hold-btn {
+ position: relative;
+ overflow: hidden;
+ width: 100%;
+ padding: 18px 20px;
+ margin: 0;
+ font-size: 16px;
+ font-weight: 700;
+ border-radius: 14px;
+ background: #1f2937;
+ color: #f9fafb;
+ border: 1px solid rgba(255, 255, 255, 0.28);
+ cursor: pointer;
+ }
+ .lock-hold-progress {
+ position: absolute;
+ left: 0;
+ top: 0;
+ bottom: 0;
+ width: 0%;
+ background: rgba(37, 99, 235, 0.72);
+ pointer-events: none;
+ transition: none;
+ }
+ .lock-hold-label {
+ position: relative;
+ z-index: 1;
+ }
+ .lock-hint {
+ font-size: 12px;
+ color: #94a3b8;
+ text-align: center;
+ }
 </style>
 </head>
 <body>
-  <button id="floatingLockBtn" class="floating-lock-btn" type="button" aria-label="画面ロック">画面ロック</button>
+ <button id="floatingLockBtn" class="floating-lock-btn" type="button" aria-label="画面ロック">画面ロック</button>
 
-  <div id="screenLockOverlay" class="screen-lock-overlay" role="dialog" aria-modal="true" aria-label="誤タップ防止ロック中">
-    <div class="lock-status-box">
-      <div class="lock-status-title">画面ロック中（誤タップ防止）</div>
-      <div id="lockStatusText" class="lock-status-line">状態：待機中</div>
-      <div id="lockStackText" class="lock-status-line">待機スタック：0件</div>
-      <div id="lockCoordsText" class="lock-status-line">現在地：未取得</div>
-    </div>
-    <div class="lock-unlock-area">
-      <button id="unlockHoldBtn" class="lock-hold-btn" type="button">
-        <span id="unlockHoldProgress" class="lock-hold-progress"></span>
-        <span id="unlockHoldLabel" class="lock-hold-label">長押しで解除（1.3秒）</span>
-      </button>
-      <div class="lock-hint">ポケット内の擦れで外れにくいよう長押し解除にしています。音声案内は継続します。</div>
-    </div>
-  </div>
+ <div id="screenLockOverlay" class="screen-lock-overlay" role="dialog" aria-modal="true" aria-label="誤タップ防止ロック中">
+ <div class="lock-status-box">
+ <div class="lock-status-title">画面ロック中（誤タップ防止）</div>
+ <div id="lockStatusText" class="lock-status-line">状態：待機中</div>
+ <div id="lockStackText" class="lock-status-line">待機スタック：0件</div>
+ <div id="lockCoordsText" class="lock-status-line">現在地：未取得</div>
+ </div>
+ <div class="lock-unlock-area">
+ <button id="unlockHoldBtn" class="lock-hold-btn" type="button">
+ <span id="unlockHoldProgress" class="lock-hold-progress"></span>
+ <span id="unlockHoldLabel" class="lock-hold-label">長押しで解除（1.3秒）</span>
+ </button>
+ <div class="lock-hint">ポケット内の擦れで外れにくいよう長押し解除にしています。音声案内は継続します。</div>
+ </div>
+ </div>
 
  <h2>街歩き音声ガイド（全機能統合版）</h2>
 
@@ -664,18 +664,24 @@
  return clampByChars(summary, maxChars);
  }
 
- // ひらがな・カタカナ・長音・中黒・空白のみの括弧を除去（読み上げ用）
+ // 読み上げ用：括弧内を原則すべて除外（案A：完全全除外＋前後空白・句読点の整形）
  function stripReadingParenthesesForSpeech(text) {
  if (!text) return "";
 
- const readingOnlyPattern =
- /[（(]\s*(?:[ぁ-ゖァ-ンー・･・\s・　]+)\s*[）)]/g;
-
- let result = text;
+ let result = String(text);
  let prev = "";
+ const parenPattern = /[（(][^（）()]*[）)]/g;
  while (result !== prev) {
  prev = result;
- result = result.replace(readingOnlyPattern, "");
+ result = result.replace(parenPattern, "");
+ }
+
+ return result
+ .replace(/[\s　]+/g, " ")
+ .replace(/\s+([。．、，！？])/g, "$1")
+ .replace(/([。．！？])[、，]+/g, "$1")
+ .replace(/、{2,}/g, "、")
+ .trim();
  }
 
  return result
@@ -911,6 +917,18 @@
  }
 
  const wikiUrl = buildWikipediaUrl(nextEntry.pageid);
+ if (typeof nextEntry.lat === "number" && typeof nextEntry.lon === "number") {
+ pinArticleOnMap(
+ {
+ key: nextEntry.key,
+ title: nextEntry.title,
+ pageid: nextEntry.pageid,
+ lat: nextEntry.lat,
+ lon: nextEntry.lon
+ },
+ entryRole
+ );
+ }
 
  try {
  if (modeInfo === "intro_all" || modeInfo === "with_body") {
@@ -1711,6 +1729,8 @@ out center 25;
  source: "wiki",
  pageid: item.pageid,
  title: `[仮想] ${item.title}`,
+ lat: typeof meta?.lat === "number" ? meta.lat : undefined,
+ lon: typeof meta?.lon === "number" ? meta.lon : undefined,
  role: "virtual",
  kind: "仮想:地名",
  introPrefix: `もし${virtualLabel}から同じだけ歩いていたら、${placeName}のあたりです。`
@@ -1782,6 +1802,8 @@ out center 25;
  source: "wiki",
  pageid: spot.pageid,
  title: `[仮想] ${spot.title}`,
+ lat: typeof spot.lat === "number" ? spot.lat : undefined,
+ lon: typeof spot.lon === "number" ? spot.lon : undefined,
  role: "virtual",
  kind: "仮想:Wiki施設",
  introPrefix: `もし${virtualLabel}側なら、約${distRounded}メートル先に${spot.title}があります。`
@@ -1881,13 +1903,9 @@ out center 25;
  if (isChecking) return;
  isChecking = true;
 
- const currentlySpeaking = isSpeaking || Boolean(window.speechSynthesis?.speaking);
- if (
- !currentlySpeaking &&
- speechStack.length === 0 &&
- !hasAnnouncedSearchingInBatch
- ) {
+ if (!hasAnnouncedSearchingInBatch) {
  hasAnnouncedSearchingInBatch = true;
+ addLog("検索中アナウンスを発火します（初回・再検索）。");
  speakText("周辺の情報を検索中です。", "検索中", "", { autoContinue: false, epoch });
  }
 
@@ -1965,6 +1983,8 @@ out center 25;
  pageid: item.pageid,
  title: item.title,
  kind: "地名",
+ lat: typeof meta?.lat === "number" ? meta.lat : undefined,
+ lon: typeof meta?.lon === "number" ? meta.lon : undefined,
  introPrefix: `エリアの案内として、${placeName}についてご紹介します。`
  });
  }
@@ -1995,49 +2015,49 @@ out center 25;
  let droppedPlaceRelatedCount = 0;
  let demotedPlaceRelatedCount = 0;
  for (const { placeName, kw, item } of rawPlaceRelatedCandidates) {
- const key = `wiki-${item.pageid}`;
- if (spokenKeysInSession.has(key) || announcedTitles.has(item.title)) continue;
+          const key = `wiki-${item.pageid}`;
+          if (spokenKeysInSession.has(key) || announcedTitles.has(item.title)) continue;
 
- const meta = placeRelatedMetaMap.get(String(item.pageid));
- const evalResult = evaluatePlaceRelevance(item, placeName, meta, contextPlaces, lat, lng);
- if (evalResult.action === "drop") {
- droppedDisambigCount += 1;
- droppedPlaceRelatedCount += 1;
- continue;
- }
+          const meta = placeRelatedMetaMap.get(String(item.pageid));
+          if (meta?.isDisambiguation) {
+            droppedDisambigCount += 1;
+            droppedPlaceRelatedCount += 1;
+            continue;
+          }
 
- if (isLikelyPersonArticle(item, placeName, contextPlaces)) continue;
- const titleMatchesContext =
- item.title.includes(placeName) ||
- contextPlaces.some((p) => p && item.title.includes(p));
+          if (isLikelyPersonArticle(item, placeName, contextPlaces)) continue;
 
- announcedTitles.add(item.title);
- if (evalResult.action !== "keep" || !titleMatchesContext) {
- demotedPlaceRelatedCount += 1;
- const distNote =
- typeof evalResult.distKm === "number"
- ? `約${Math.round(evalResult.distKm)}キロ離れた場所にある`
- : "関連語にひっかかった";
- triviaEntries.push({
- key,
- source: "wiki",
- pageid: item.pageid,
- title: item.title,
- kind: "雑学:地名関連",
- introPrefix: `余談ですが、${distNote}話題として${item.title}をご紹介します。`
- });
- continue;
- }
+          // 地名関連は座標必須・5km以内のみ採用（遠方・座標なしは除外してtriviaへ入れない）
+          if (typeof meta?.lat !== "number" || typeof meta?.lon !== "number") {
+            droppedPlaceRelatedCount += 1;
+            continue;
+          }
+          const distKm = getDistanceMeters(lat, lng, meta.lat, meta.lon) / 1000;
+          if (distKm > 5) {
+            droppedPlaceRelatedCount += 1;
+            continue;
+          }
 
- relatedEntries.push({
- key,
- source: "wiki",
- pageid: item.pageid,
- title: item.title,
- kind: `関連:${kw}`,
- introPrefix: `${placeName}にまつわる話題として、${item.title}をご紹介します。`
- });
- }
+          const titleMatchesContext =
+            item.title.includes(placeName) ||
+            contextPlaces.some((p) => p && item.title.includes(p));
+          if (!titleMatchesContext) {
+            droppedPlaceRelatedCount += 1;
+            continue;
+          }
+
+          announcedTitles.add(item.title);
+          relatedEntries.push({
+            key,
+            source: "wiki",
+            pageid: item.pageid,
+            title: item.title,
+            kind: `関連:${kw}`,
+            lat: meta.lat,
+            lon: meta.lon,
+            introPrefix: `${placeName}にまつわる話題として、${item.title}をご紹介します。`
+          });
+        }
 
  // 2 & 3. 道・通り と OSMスポットを1回のOverpassクエリで取得
  const roadCandidates = [];
@@ -2113,6 +2133,8 @@ out center 25;
  pageid: item.pageid,
  title: item.title,
  kind: "道・通り",
+ lat: typeof meta?.lat === "number" ? meta.lat : undefined,
+ lon: typeof meta?.lon === "number" ? meta.lon : undefined,
  introPrefix: `近くを走る${road.name}${distNote}について、${item.title}をご紹介します。`
  });
  }
@@ -2180,6 +2202,8 @@ out center 25;
  pageid: item.pageid,
  title: item.title,
  kind: `関連:${kw}`,
+ lat: typeof meta?.lat === "number" ? meta.lat : undefined,
+ lon: typeof meta?.lon === "number" ? meta.lon : undefined,
  introPrefix: `${road.name}の周辺や成り立ちに関わる話題として、${item.title}をご紹介します。`
  });
  }
@@ -2217,6 +2241,8 @@ out center 25;
  pageid: spot.pageid,
  title: spot.title,
  kind: "Wiki施設",
+ lat: typeof spot.lat === "number" ? spot.lat : undefined,
+ lon: typeof spot.lon === "number" ? spot.lon : undefined,
  introPrefix: `近くに${spot.title}があります。約${distRounded}メートル先です。`
  });
  }
@@ -2347,9 +2373,9 @@ out center 25;
  addLog(`検索エラー：${err.message}`);
  }
  } finally {
+ hasAnnouncedSearchingInBatch = false;
  if (epoch === sessionEpoch) {
  isChecking = false;
- }
  }
  }
 
@@ -2673,7 +2699,14 @@ out center 25;
  // GPSの微小ブレや極端な瞬間ジャンプを除外して累計
  const maxPlausibleStep = Number.isFinite(accuracy) ? Math.max(80, accuracy * 2.5) : 120;
  if (stepMeters >= 3 && stepMeters <= maxPlausibleStep) {
+ const prevBucket = Math.floor(totalWalkedMeters / 100);
  totalWalkedMeters += stepMeters;
+ const nextBucket = Math.floor(totalWalkedMeters / 100);
+ if (nextBucket > prevBucket) {
+ addLog(`歩行距離累計：約${Math.round(totalWalkedMeters)}m（次アナウンス目安：${nextDistanceMilestoneMeters}m）`);
+ }
+ } else if (stepMeters > maxPlausibleStep) {
+ addLog(`歩行距離スキップ（GPSジャンプ疑い ${Math.round(stepMeters)}m > 上限 ${Math.round(maxPlausibleStep)}m）`);
  }
  }
 
