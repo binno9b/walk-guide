@@ -301,6 +301,7 @@
  <p id="coords">現在地：未取得</p>
  <p id="stackInfo" class="spot">待機スタック：0件</p>
  <p id="placeInfo" class="subinfo">最新の検索：未実行</p>
+ <p id="weatherInfo" class="subinfo">現在の天気予報：未取得</p>
  </div>
 
  <div class="card">
@@ -442,7 +443,7 @@
  let lastAnnouncedArea = null;
  let lastAnnouncedCityWard = null;
  const weatherCache = new Map(); // key: cityWard, value: { fetchedAt, summaryText }
- const WEATHER_CACHE_TTL_MS = 2 * 60 * 60 * 1000; // 2時間キャッシュ
+ const WEATHER_CACHE_TTL_MS = 30 * 60 * 1000; // 30分キャッシュ（時間帯予報の鮮度維持）
 
  let lastElevationMeters = null;
  let lastElevationLat = null;
@@ -494,6 +495,7 @@
  const coordsEl = document.getElementById("coords");
  const stackInfoEl = document.getElementById("stackInfo");
  const placeInfoEl = document.getElementById("placeInfo");
+ const weatherInfoEl = document.getElementById("weatherInfo");
  const sentenceCountSelectEl = document.getElementById("sentenceCountSelect");
  const rateSelectEl = document.getElementById("rateSelect");
  const distanceIntervalSelectEl = document.getElementById("distanceIntervalSelect");
@@ -685,7 +687,13 @@
  .trim();
  }
 
-// 受け取った配列の「先頭要素」が最初に pop() されるよう、逆順でスタック末尾へ積む
+ return result
+ .replace(/\s{2,}/g, " ")
+ .replace(/\s+([。．、，！？])/g, "$1")
+ .trim();
+ }
+
+ // 受け取った配列の「先頭要素」が最初に pop() されるよう、逆順でスタック末尾へ積む
  function pushBatchToStackInPopOrder(orderedEntries) {
  const reversed = [...orderedEntries].reverse();
  let added = 0;
@@ -763,16 +771,54 @@
  return "変わりやすい天気";
  }
 
+ function pickHourlyForecastAtNow(hourly = {}) {
+ const times = Array.isArray(hourly.time) ? hourly.time : [];
+ if (times.length === 0) return null;
+
+ const now = new Date();
+ const pad = (n) => String(n).padStart(2, "0");
+ const nowHourKey = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:00`;
+ const nowMs = now.getTime();
+
+ let bestIdx = 0;
+ let bestDiff = Infinity;
+ for (let i = 0; i < times.length; i += 1) {
+ const t = String(times[i] || "");
+ if (t === nowHourKey) {
+ bestIdx = i;
+ bestDiff = 0;
+ break;
+ }
+ const parsed = Date.parse(`${t}:00+09:00`);
+ if (Number.isFinite(parsed)) {
+ const diff = Math.abs(parsed - nowMs);
+ if (diff < bestDiff) {
+ bestDiff = diff;
+ bestIdx = i;
+ }
+ }
+ }
+
+ const hourLabel = String(times[bestIdx] || "").slice(11, 13).replace(/^0/, "") || String(now.getHours());
+ const code = hourly.weather_code?.[bestIdx];
+ const temp = hourly.temperature_2m?.[bestIdx];
+ const precip = hourly.precipitation_probability?.[bestIdx];
+ return { hourLabel, code, temp, precip };
+ }
+
  async function fetchWeatherSummary(cityWard, lat, lng) {
- const cached = weatherCache.get(cityWard);
+ const now = new Date();
+ const slotKey = `${cityWard}:${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}T${now.getHours()}`;
+ const cached = weatherCache.get(slotKey);
  if (cached && Date.now() - cached.fetchedAt < WEATHER_CACHE_TTL_MS) {
- return { text: cached.summaryText, fromCache: true };
+ return { text: cached.summaryText, displayText: cached.displayText, fromCache: true };
  }
 
  const params = new URLSearchParams({
  latitude: String(lat),
  longitude: String(lng),
  current: "temperature_2m,weather_code",
+ hourly: "temperature_2m,precipitation_probability,weather_code",
  daily: "weather_code,temperature_2m_max,precipitation_probability_max",
  timezone: "Asia/Tokyo",
  forecast_days: "1"
@@ -790,6 +836,7 @@
  const curCode = data?.current?.weather_code;
  const maxTemp = data?.daily?.temperature_2m_max?.[0];
  const precipProb = data?.daily?.precipitation_probability_max?.[0];
+ const slot = pickHourlyForecastAtNow(data?.hourly || {});
 
  const parts = [];
  if (typeof curCode === "number") {
@@ -798,18 +845,37 @@
  if (typeof curTemp === "number") {
  parts.push(`気温は${Math.round(curTemp)}度`);
  }
+ if (slot) {
+ const slotParts = [];
+ if (typeof slot.code === "number") slotParts.push(weatherCodeToJa(slot.code));
+ if (typeof slot.temp === "number") slotParts.push(`${Math.round(slot.temp)}度`);
+ if (typeof slot.precip === "number") slotParts.push(`降水確率${Math.round(slot.precip)}パーセント`);
+ if (slotParts.length > 0) {
+ parts.push(`${slot.hourLabel}時台の予報は${slotParts.join("、")}`);
+ }
+ }
  if (typeof maxTemp === "number") {
  parts.push(`最高気温は${Math.round(maxTemp)}度の予報`);
  }
  if (typeof precipProb === "number") {
- parts.push(`降水確率は${Math.round(precipProb)}パーセント`);
+ parts.push(`今日の降水確率は${Math.round(precipProb)}パーセント`);
  }
 
- const summaryText = parts.length > 0 ? `今日の${parts.join("、")}です。` : "";
- if (summaryText) {
- weatherCache.set(cityWard, { fetchedAt: Date.now(), summaryText });
+ const summaryText = parts.length > 0 ? `${parts.join("、")}です。` : "";
+ const displayParts = [];
+ if (slot) {
+ const codeLabel = typeof slot.code === "number" ? weatherCodeToJa(slot.code) : "不明";
+ const tempLabel = typeof slot.temp === "number" ? `${Math.round(slot.temp)}℃` : "-";
+ const precipLabel = typeof slot.precip === "number" ? `${Math.round(slot.precip)}%` : "-";
+ displayParts.push(`${slot.hourLabel}時台：${codeLabel}・${tempLabel}・降水${precipLabel}`);
  }
- return { text: summaryText, fromCache: false };
+ if (typeof maxTemp === "number") displayParts.push(`最高${Math.round(maxTemp)}℃`);
+ const displayText = displayParts.length > 0 ? `${cityWard}（${displayParts.join("／")}）` : summaryText;
+
+ if (summaryText) {
+ weatherCache.set(slotKey, { fetchedAt: Date.now(), summaryText, displayText });
+ }
+ return { text: summaryText, displayText, fromCache: false };
  }
 
  async function fetchGsiElevation(lat, lng) {
@@ -2277,12 +2343,16 @@ out center 25;
  const prevCityWard = lastAnnouncedCityWard;
  lastAnnouncedCityWard = cityWardName;
  try {
- const { text: weatherText, fromCache } = await fetchWeatherSummary(cityWardName, lat, lng);
+ const { text: weatherText, displayText, fromCache } = await fetchWeatherSummary(cityWardName, lat, lng);
+ if (weatherInfoEl && displayText) {
+ weatherInfoEl.textContent = `現在の天気予報：${displayText}${fromCache ? "（キャッシュ）" : ""}`;
+ }
  if (weatherText) {
+ const slotHour = new Date().getHours();
  const weatherEntry = {
- key: `weather-${cityWardName}`,
+ key: `weather-${cityWardName}-${slotHour}`,
  source: "area",
- title: `${cityWardName}の天気`,
+ title: `${cityWardName}の天気（${slotHour}時台）`,
  kind: "天気",
  directSpeechText: `${cityWardName}エリアの${weatherText}`
  };
