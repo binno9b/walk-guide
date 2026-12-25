@@ -813,7 +813,6 @@
  longitude: String(lng),
  current: "temperature_2m,weather_code",
  hourly: "temperature_2m,precipitation_probability,weather_code",
- daily: "weather_code,temperature_2m_max,precipitation_probability_max",
  timezone: "Asia/Tokyo",
  forecast_days: "1"
  });
@@ -828,43 +827,30 @@
  const data = await res.json();
  const curTemp = data?.current?.temperature_2m;
  const curCode = data?.current?.weather_code;
- const maxTemp = data?.daily?.temperature_2m_max?.[0];
- const precipProb = data?.daily?.precipitation_probability_max?.[0];
  const slot = pickHourlyForecastAtNow(data?.hourly || {});
 
+ const weatherCode = typeof slot?.code === "number" ? slot.code : curCode;
+ const tempValue = typeof slot?.temp === "number" ? slot.temp : curTemp;
+ const precipValue = typeof slot?.precip === "number" ? slot.precip : null;
+
  const parts = [];
- if (typeof curCode === "number") {
- parts.push(`現在の天気は${weatherCodeToJa(curCode)}`);
+ if (typeof weatherCode === "number") {
+ parts.push(`現在の天気は${weatherCodeToJa(weatherCode)}`);
  }
- if (typeof curTemp === "number") {
- parts.push(`気温は${Math.round(curTemp)}度`);
+ if (typeof tempValue === "number") {
+ parts.push(`気温は${Math.round(tempValue)}度`);
  }
- if (slot) {
- const slotParts = [];
- if (typeof slot.code === "number") slotParts.push(weatherCodeToJa(slot.code));
- if (typeof slot.temp === "number") slotParts.push(`${Math.round(slot.temp)}度`);
- if (typeof slot.precip === "number") slotParts.push(`降水確率${Math.round(slot.precip)}パーセント`);
- if (slotParts.length > 0) {
- parts.push(`${slot.hourLabel}時台の予報は${slotParts.join("、")}`);
- }
- }
- if (typeof maxTemp === "number") {
- parts.push(`最高気温は${Math.round(maxTemp)}度の予報`);
- }
- if (typeof precipProb === "number") {
- parts.push(`今日の降水確率は${Math.round(precipProb)}パーセント`);
+ if (typeof precipValue === "number") {
+ parts.push(`降水確率は${Math.round(precipValue)}パーセント`);
  }
 
  const summaryText = parts.length > 0 ? `${parts.join("、")}です。` : "";
+
  const displayParts = [];
- if (slot) {
- const codeLabel = typeof slot.code === "number" ? weatherCodeToJa(slot.code) : "不明";
- const tempLabel = typeof slot.temp === "number" ? `${Math.round(slot.temp)}℃` : "-";
- const precipLabel = typeof slot.precip === "number" ? `${Math.round(slot.precip)}%` : "-";
- displayParts.push(`${slot.hourLabel}時台：${codeLabel}・${tempLabel}・降水${precipLabel}`);
- }
- if (typeof maxTemp === "number") displayParts.push(`最高${Math.round(maxTemp)}℃`);
- const displayText = displayParts.length > 0 ? `${cityWard}（${displayParts.join("／")}）` : summaryText;
+ if (typeof weatherCode === "number") displayParts.push(weatherCodeToJa(weatherCode));
+ if (typeof tempValue === "number") displayParts.push(`${Math.round(tempValue)}℃`);
+ if (typeof precipValue === "number") displayParts.push(`降水${Math.round(precipValue)}%`);
+ const displayText = displayParts.length > 0 ? `${cityWard}（${displayParts.join("・")}）` : summaryText;
 
  if (summaryText) {
  weatherCache.set(slotKey, { fetchedAt: Date.now(), summaryText, displayText });
