@@ -1269,9 +1269,11 @@
  ].filter(Boolean);
 
  const cityWard = (addr.city || addr.town || addr.village || addr.city_district || "").trim();
+ const stateName = typeof addr.state === "string" ? addr.state.trim() : "";
  return {
  placeCandidates: [...new Set(rawCandidates)],
  cityWard,
+ stateName,
  roadName: typeof addr.road === "string" ? addr.road.trim() : ""
  };
  }
@@ -1735,10 +1737,12 @@ out center 25;
 
  let foundPlaceNames = [];
  let cityWardName = "";
+ let stateName = "";
  try {
  const geoInfo = await fetchReverseGeocode(vLat, vLng);
  foundPlaceNames = geoInfo.placeCandidates;
  cityWardName = geoInfo.cityWard;
+ stateName = geoInfo.stateName || "";
  } catch (_) {}
 
  const contextPlaces = [...new Set([...foundPlaceNames, cityWardName].filter(Boolean))];
@@ -1757,25 +1761,49 @@ out center 25;
  } catch (_) {}
  }
 
+ const skippedVirtualPlaces = [];
  for (const { placeName, item } of rawPlaceCandidates) {
  const key = `vwiki-${item.pageid}`;
  if (spokenKeysInSession.has(key) || announcedTitles.has(item.title)) continue;
  const meta = placeMetaMap.get(String(item.pageid));
+ if (meta?.isDisambiguation) continue;
+
+ // 仮想地名は座標必須・5km以内のみ採用（他県の同名地名・座標なしを除外）
+ if (typeof meta?.lat !== "number" || typeof meta?.lon !== "number") {
+ skippedVirtualPlaces.push(`${item.title}（座標なし）`);
+ continue;
+ }
+ const distKm = getDistanceMeters(vLat, vLng, meta.lat, meta.lon) / 1000;
+ if (distKm > 5) {
+ skippedVirtualPlaces.push(`${item.title}（約${distKm.toFixed(1)}km）`);
+ continue;
+ }
+
+ // 括弧内に別都道府県が明記されている同名記事を除外
+ const parenPrefMatch = item.title.match(/[（(]([^（）()]*[都道府県])[）)]/);
+ if (parenPrefMatch && stateName && parenPrefMatch[1] !== stateName) {
+ skippedVirtualPlaces.push(`${item.title}（${parenPrefMatch[1]}不一致）`);
+ continue;
+ }
+
  const evalResult = evaluatePlaceRelevance(item, placeName, meta, contextPlaces, vLat, vLng);
  if (evalResult.action !== "keep") continue;
- if (typeof evalResult.distKm === "number" && evalResult.distKm > 25) continue;
+
  announcedTitles.add(item.title);
  placeEntries.push({
  key,
  source: "wiki",
  pageid: item.pageid,
  title: `[仮想] ${item.title}`,
- lat: typeof meta?.lat === "number" ? meta.lat : undefined,
- lon: typeof meta?.lon === "number" ? meta.lon : undefined,
+ lat: meta.lat,
+ lon: meta.lon,
  role: "virtual",
  kind: "仮想:地名",
  introPrefix: `もし${virtualLabel}から同じだけ歩いていたら、${placeName}のあたりです。`
  });
+ }
+ if (skippedVirtualPlaces.length > 0) {
+ addLog(`仮想地名除外（座標必須・5km以内）：${skippedVirtualPlaces.join("、")}`);
  }
 
  try {
